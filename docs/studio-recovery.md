@@ -1,42 +1,45 @@
-# 模式库备份、迁移与显式恢复
+# 模式库备份与恢复
 
-Studio只保存模式和偏好，不保存会话、控制权、连接、启用、输出或播放。恢复文件不会启动设备或继续播放；当前验收仅虚拟设备。
+程序只保存模式和偏好。恢复文件不会连接设备，也不会开始播放。
 
-## 数据位置与旧路径
+## 文件在哪里
 
-原生.app入口使用 `~/Library/Application Support/HapticBridge/studio.json`。开发CLI默认仍用工作目录 `.local/studio.json`，可用绝对路径 `HB_STUDIO_FILE` 指定独立库。两个仓库属于同一产品，不要启动多个服务写同一配置。
+- Mac 版：`~/Library/Application Support/HapticBridge/studio.json`
+- 源码运行：仓库目录下的 `.local/studio.json`，或 `HB_STUDIO_FILE` 指定的绝对路径
 
-源码链接的旧桌面入口曾把资料留在仓库 `.local`；若新目标尚不存在、声明的旧路径有文件，启动会拒绝把它当成空库。先正常退出所有实例，保留原件，再用下方工具验证并恢复到新的用户目录。程序不自动移动、清空或覆盖旧资料。原已使用Application Support的独立桌面版继续原位置。
+不要同时启动多个程序写同一个文件。
 
-## 保存语义
+早期从源码打开的桌面窗口把模式库放在仓库的 `.local` 目录。如果新位置还没有文件、而用 `HB_STUDIO_LEGACY_FILE` 指明的旧位置有文件，程序会拒绝启动，不会把它当成空的模式库。这时退出所有程序，保留原件，用下面的工具把旧文件恢复到新位置。程序不会自动移动或覆盖旧文件。
 
-每次保存先保留上一有效修订为 `studio.json.previous`，带格式版本、规范化SHA-256和完整模式/偏好。只有一份上一修订，不是无限历史；首次保存前的回退点可能只是默认库，未保存草稿不在承诺中。快照与当前文件均有大小、schema、无链接和读取变化检查。
+## 每次保存时发生什么
 
-保存使用本机独占写标记并检查磁盘身份/修订，其他进程的变化不会被当成同一旧版本继续写。正常保存后释放标记；崩溃可能留下 `.write-lock`。此时保留文件和锁，退出全部实例并先核对，再从已验证的源恢复到一个新文件。不会通过自动删未知锁或重置配置“修好”。这不是任意同用户恶意进程的沙箱，也不是跨进程协同编辑协议。
-
-若已经发布新文件而后续磁盘确认失败，会报告 `STORAGE_UNCONFIRMED`，内存修订与写入版本对齐；先重新读取核对，不能据失败提示重复保存。发布前失败保留原当前文件，旧恢复材料不自动删除。
+- 保存前，上一份有效内容会保留为 `studio.json.previous`。只保留一份，不是完整历史；没有保存过的草稿不在其中。
+- 保存时会创建 `.write-lock` 标记，保存完成后删除。程序崩溃可能留下这个标记：保留文件和标记，退出所有程序，再从核对过的文件恢复到一个新文件。程序不会自动删除来历不明的标记。
+- 提示 `STORAGE_UNCONFIRMED` 表示新文件已经写出，但磁盘没有确认。先重新读取核对，不要重复保存。
 
 ## 恢复到新文件
 
-在Node24源码环境先构建。输入可为有效 `.previous`、当前Persisted文件或导出的模式库；带校验的恢复文件必须先通过摘要，原始导出只有schema验证，不认证来源。
+来源可以是 `studio.json.previous`、当前的 `studio.json`，或者导出的模式库文件。
 
 ```sh
 npm run build
-npm run studio:recover -- \
-  --source /absolute/private/studio.json.previous \
-  --output /absolute/private/recovered-studio.json
+npm run studio:recover --   --source /absolute/private/studio.json.previous   --output /absolute/private/recovered-studio.json
 HB_STUDIO_FILE=/absolute/private/recovered-studio.json npm run start:studio
 ```
 
-输出文件必须不存在。恢复只创建新文件并返回修订、数量和摘要，不打印模式内容，不覆盖损坏原件，不拷贝锁。选择哪个回退点、是否切换和何时归档，由用户明确决定。锁存在但当前文件仍有效时，也可用当前文件作恢复源；不要为恢复而自动重放导入或播放。
+输出文件必须不存在。工具只创建新文件，给出修订号、模式数量和校验值，不显示模式内容，也不覆盖原件。用哪一份恢复、什么时候换回去，由你决定。
 
-独立macOS应用也包含相同编译入口，可使用其自带Node（将应用路径替换为实际位置）：
+Mac 版自带同样的工具（把路径换成程序的实际位置）：
 
 ```sh
 HB_RUNTIME_DIR="/Applications/Haptic Bridge.app/Contents/Resources/runtime"
-"$HB_RUNTIME_DIR/bin/node" "$HB_RUNTIME_DIR/app/dist/src/studio/recovery.js" \
-  --source /absolute/private/studio.json.previous \
-  --output /absolute/private/recovered-studio.json
+"$HB_RUNTIME_DIR/bin/node" "$HB_RUNTIME_DIR/app/dist/src/studio/recovery.js"   --source /absolute/private/studio.json.previous   --output /absolute/private/recovered-studio.json
 ```
 
-该入口属于本轮源码/后续重建制品，旧版下载不自动获得功能。备份含私人模式，禁止提交Issue或公开同步；使用独立加密备份。文件/目录同步改善中断恢复条件，但不保证介质损坏或断电零丢失；Windows目录同步和权限依赖平台能力。校验和不等于发行签名、Apple公证或硬件验收。
+较早下载的安装包可能没有这个工具，找不到文件时改为从源码运行。
+
+## 注意
+
+- 备份里有你的模式，不要贴到 Issue 或公开同步。
+- 校验值只用来确认文件没有损坏，不代表签名或公证。
+- 这套保存方式减少程序中断造成的损失，但不能防止磁盘损坏或突然断电。
