@@ -74,4 +74,4 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo 'Existing releases are immutable' >&2; exit 1; fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false --title "Haptic Bridge · 浏览器参数样例 $GITHUB_REF_NAME" --notes '固定节奏样例→四段编辑→预览→Android参数或Studio模式库。解压后用静态服务器打开index.html，例如python3 -m http.server。包内无设备连接、模型请求或私有候选后端；保留原桌面Latest与下载地址。附源码身份、校验和与构建来源证明。' release/*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false --title "Haptic Bridge · 浏览器试用页 $GITHUB_REF_NAME" --notes '在浏览器里编辑四步节奏、预览波形，导出 Android 参数或模式库文件。解压后用静态服务器打开 index.html，例如 python3 -m http.server。不连接设备。附源码身份、校验和与构建来源证明。' release/*
