@@ -11,6 +11,9 @@ const exportButton = document.querySelector('#export-android');
 const list = document.querySelector('#steps');
 const trace = document.querySelector('#trace');
 const output = document.querySelector('output');
+const androidPreview = document.querySelector('#android-preview');
+const androidRows = document.querySelector('#android-steps');
+const androidSummary = document.querySelector('#android-summary');
 function field(parent, text, value, min, max) {
   const label = document.createElement('label');
   label.textContent = text;
@@ -27,34 +30,56 @@ const steps = preset.steps.map((step,index) => {
     time: field(row,'时长（ms）',step.durationMs,100,30000) };
 });
 const form = document.querySelector('form');
+const cyclesInput = document.querySelector('#cycles');
 let editorDirty=false;
 const libraryButton = document.querySelector('#export-library');
 function clear() {
   trace.removeAttribute('d');
-  exportButton.disabled = !form.checkValidity() || steps.reduce((sum,s)=>sum+s.time.valueAsNumber,0) * document.querySelector('#cycles').valueAsNumber > maxDuration;
+  androidRows.replaceChildren();
+  androidSummary.textContent = '请重新预览，查看当前参数。';
+  exportButton.disabled = !form.checkValidity() || steps.reduce((sum,s)=>sum+s.time.valueAsNumber,0) * cyclesInput.valueAsNumber > maxDuration;
   libraryButton.disabled = exportButton.disabled;
   output.textContent = '参数已修改，请重新预览。';
 }
 function preview() {
-  if (!form.reportValidity()) return;
-  const period = steps.reduce((sum,step)=>sum+step.time.valueAsNumber,0);
-  const total = period * document.querySelector('#cycles').valueAsNumber;
-  if (total > maxDuration) {
-    clear(); output.textContent = '总时长超过 10 分钟，请减少循环次数或缩短步骤。'; return;
+  if (!form.reportValidity()) return null;
+  const draft = steps.map(step => ({value:step.level.valueAsNumber,durationMs:step.time.valueAsNumber}));
+  const cycles = cyclesInput.valueAsNumber;
+  let params;
+  try {
+    params = androidWaveform(draft, cycles);
+  } catch (error) {
+    clear();
+    output.textContent = error.message;
+    return null;
   }
+  const period = draft.reduce((sum,step)=>sum+step.durationMs,0);
+  const total = period * cycles;
   let elapsed=0;
   const points = ['M0 120'];
-  for(const step of steps) {
-    elapsed += step.time.valueAsNumber;
-    points.push('V'+(120-step.level.valueAsNumber),'H'+(600*elapsed/period).toFixed(2));
+  for(const step of draft) {
+    elapsed += step.durationMs;
+    points.push('V'+(120-step.value),'H'+(600*elapsed/period).toFixed(2));
   }
   trace.setAttribute('d',points.join(' '));
   output.textContent = '一次循环 '+period+' ms · 总时长 '+total+' ms';
+  androidSummary.textContent = `${cycles} 次循环已展开为 ${params.timings.length} 步，${total} ms 后停止。强度 0 表示停顿。`;
+  androidRows.replaceChildren(...draft.map((_,index)=>{
+    const row = document.createElement('tr');
+    for (const value of [index+1, params.timings[index], params.amplitudes[index]]) {
+      const cell = document.createElement('td');
+      cell.textContent=String(value);
+      row.append(cell);
+    }
+    return row;
+  }));
+  return params;
 }
 exportButton.addEventListener('click', () => {
-  if (!form.reportValidity()) return;
+  const params = preview();
+  if (!params) return;
+  androidPreview.open = true;
   try {
-    const params = androidWaveform(steps.map(s=>({value:s.level.valueAsNumber,durationMs:s.time.valueAsNumber})),document.querySelector('#cycles').valueAsNumber);
     const url = URL.createObjectURL(new Blob([JSON.stringify(params,null,2)], {type:'application/json'}));
     const link = document.createElement('a'); link.href=url; link.download='android-waveform.json'; link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);editorDirty=false;
@@ -69,7 +94,7 @@ libraryButton.addEventListener('click', () => {
   try {
     const name=document.querySelector('#pattern-name').value.trim();
     if (!name || /[\u0000-\u001f\u007f]/u.test(name)) throw Error('请填写有效的模式名称。');
-    const draft=steps.map(s=>({value:s.level.valueAsNumber,durationMs:s.time.valueAsNumber})),cycles=document.querySelector('#cycles').valueAsNumber;
+    const draft=steps.map(s=>({value:s.level.valueAsNumber,durationMs:s.time.valueAsNumber})),cycles=cyclesInput.valueAsNumber;
     androidWaveform(draft,cycles);
     const library={version:1,preferences:{defaultIntensity:20,defaultDurationMs:1000},patterns:[{id:newId(),name,cycles,steps:draft}]};
     const url=URL.createObjectURL(new Blob([JSON.stringify(library,null,2)],{type:'application/json'}));
@@ -90,7 +115,7 @@ templateChoice.addEventListener('change',describeTemplate);
 document.querySelector('#template-load').addEventListener('click',()=>{
  const e=examples[templateChoice.value];if(!e)return;
  if(editorDirty&&!window.confirm('载入样例会替换当前的四步参数，继续吗？'))return;
- steps.forEach((s,i)=>{s.level.value=String(e.values[i]);s.time.value=String(e.durations[i]);});document.querySelector('#cycles').value='1';document.querySelector('#pattern-name').value=e.name;editorDirty=true;clear();preview();document.querySelector('#steps input').focus();document.querySelector('#steps').scrollIntoView({block:'center'});
+ steps.forEach((s,i)=>{s.level.value=String(e.values[i]);s.time.value=String(e.durations[i]);});cyclesInput.value='1';document.querySelector('#pattern-name').value=e.name;editorDirty=true;clear();preview();document.querySelector('#steps input').focus();document.querySelector('#steps').scrollIntoView({block:'center'});
 });
 window.addEventListener('beforeunload',event=>{if(editorDirty){event.preventDefault();event.returnValue='';}});
 describeTemplate();
