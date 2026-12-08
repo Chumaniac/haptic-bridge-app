@@ -2,6 +2,11 @@ import { preset, maxDuration } from './preset.js';
 
 import { androidWaveform } from './android-waveform.js';
 
+// A script failure is said on the page instead of leaving controls that silently do nothing.
+const showPageError = () => { document.querySelector('#page-error').hidden = false; };
+window.addEventListener('error', showPageError);
+window.addEventListener('unhandledrejection', showPageError);
+
 const exportButton = document.querySelector('#export-android');
 const list = document.querySelector('#steps');
 const trace = document.querySelector('#trace');
@@ -66,7 +71,7 @@ libraryButton.addEventListener('click', () => {
     if (!name || /[\u0000-\u001f\u007f]/u.test(name)) throw Error('请填写有效的模式名称。');
     const draft=steps.map(s=>({value:s.level.valueAsNumber,durationMs:s.time.valueAsNumber})),cycles=document.querySelector('#cycles').valueAsNumber;
     androidWaveform(draft,cycles);
-    const library={version:1,preferences:{defaultIntensity:20,defaultDurationMs:1000},patterns:[{id:crypto.randomUUID(),name,cycles,steps:draft}]};
+    const library={version:1,preferences:{defaultIntensity:20,defaultDurationMs:1000},patterns:[{id:newId(),name,cycles,steps:draft}]};
     const url=URL.createObjectURL(new Blob([JSON.stringify(library,null,2)],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;link.download='haptic-studio-library.json';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);editorDirty=false;
@@ -89,3 +94,39 @@ document.querySelector('#template-load').addEventListener('click',()=>{
 });
 window.addEventListener('beforeunload',event=>{if(editorDirty){event.preventDefault();event.returnValue='';}});
 describeTemplate();
+
+// crypto.randomUUID exists only on HTTPS and localhost; a copy opened from another host still has to export.
+function newId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
+
+// Ctrl/⌘ + Enter previews, Ctrl/⌘ + S exports the library file, with Shift the Android parameters.
+window.addEventListener('keydown', event => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if (key === 'enter' && !event.shiftKey) { event.preventDefault(); preview(); }
+  else if (key === 's') { event.preventDefault(); (event.shiftKey ? exportButton : libraryButton).click(); }
+});
+
+// Appearance follows the system until the reader chooses; only that choice is stored.
+const themeToggle = document.querySelector('#theme-toggle');
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+let chosenTheme = null;
+try { const saved = localStorage.getItem('haptic.editor.theme'); if (saved === 'dark' || saved === 'light') chosenTheme = saved; } catch {}
+function paintTheme() {
+  const theme = chosenTheme || (darkQuery.matches ? 'dark' : 'light');
+  if (chosenTheme) document.documentElement.dataset.theme = chosenTheme;
+  themeToggle.dataset.shows = theme;
+  themeToggle.setAttribute('aria-label', theme === 'dark' ? '切换到浅色外观' : '切换到深色外观');
+}
+themeToggle.addEventListener('click', () => {
+  chosenTheme = themeToggle.dataset.shows === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('haptic.editor.theme', chosenTheme); } catch {}
+  paintTheme();
+});
+darkQuery.addEventListener('change', paintTheme);
+paintTheme();
