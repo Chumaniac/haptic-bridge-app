@@ -2,7 +2,6 @@ import { preset, maxDuration } from './preset.js';
 
 import { androidWaveform } from './android-waveform.js';
 
-// A script failure is said on the page instead of leaving controls that silently do nothing.
 const showPageError = () => { document.querySelector('#page-error').hidden = false; };
 window.addEventListener('error', showPageError);
 window.addEventListener('unhandledrejection', showPageError);
@@ -36,10 +35,10 @@ const libraryButton = document.querySelector('#export-library');
 function clear() {
   trace.removeAttribute('d');
   androidRows.replaceChildren();
-  androidSummary.textContent = '请重新预览，查看当前参数。';
+  androidPreview.hidden = true;
   exportButton.disabled = !form.checkValidity() || steps.reduce((sum,s)=>sum+s.time.valueAsNumber,0) * cyclesInput.valueAsNumber > maxDuration;
   libraryButton.disabled = exportButton.disabled;
-  output.textContent = '参数已修改，请重新预览。';
+  output.textContent = '请预览当前参数。';
 }
 function preview() {
   if (!form.reportValidity()) return null;
@@ -63,7 +62,7 @@ function preview() {
   }
   trace.setAttribute('d',points.join(' '));
   output.textContent = '一次循环 '+period+' ms · 总时长 '+total+' ms';
-  androidSummary.textContent = `${cycles} 次循环已展开为 ${params.timings.length} 步，${total} ms 后停止。强度 0 表示停顿。`;
+  androidSummary.textContent = `导出 ${params.timings.length} 步 · 强度 0 表示停顿`;
   androidRows.replaceChildren(...draft.map((_,index)=>{
     const row = document.createElement('tr');
     for (const value of [index+1, params.timings[index], params.amplitudes[index]]) {
@@ -73,12 +72,12 @@ function preview() {
     }
     return row;
   }));
+  androidPreview.hidden = false;
   return params;
 }
 exportButton.addEventListener('click', () => {
   const params = preview();
   if (!params) return;
-  androidPreview.open = true;
   try {
     const url = URL.createObjectURL(new Blob([JSON.stringify(params,null,2)], {type:'application/json'}));
     const link = document.createElement('a'); link.href=url; link.download='android-waveform.json'; link.click();
@@ -100,7 +99,6 @@ libraryButton.addEventListener('click', () => {
     const url=URL.createObjectURL(new Blob([JSON.stringify(library,null,2)],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;link.download='haptic-studio-library.json';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);editorDirty=false;
-    output.textContent='模式库文件已下载。';
   } catch (error) { output.textContent=error.message; }
 });
 
