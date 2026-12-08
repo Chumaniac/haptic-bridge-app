@@ -4,13 +4,13 @@ type Step = {value: number; durationMs: number};
 // expanded: the Android repeat index loops indefinitely when nonnegative.
 export function androidWaveform(steps: readonly Step[], cycles: number) {
   if (!Number.isInteger(cycles) || cycles < 1 || cycles > 10 || !steps.length || steps.length > 64) {
-    throw Error('模式需包含 1–64 个阶段和 1–10 个周期。');
+    throw Error('模式需要 1–64 个步骤和 1–10 次循环。');
   }
   let period = 0;
   for (const step of steps) {
     if (!Number.isInteger(step.value) || step.value < 0 || step.value > 100 ||
         !Number.isInteger(step.durationMs) || step.durationMs < 100 || step.durationMs > 30000) {
-      throw Error('请检查阶段强度和毫秒时长。');
+      throw Error('请检查每一步的强度和时长。');
     }
     period += step.durationMs;
   }
