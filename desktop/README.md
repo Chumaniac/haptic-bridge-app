@@ -1,13 +1,25 @@
-# Haptic Bridge macOS 应用
+# Haptic Bridge Mac 程序
 
-使用本机 Node 24 先运行 `npm run build`，从干净源码运行 `python3 desktop/build_app.py --output /a/new/output/directory`。双击“Haptic Bridge.app”打开独立 AppKit/WebKit 窗口，无需终端或普通浏览器页。上述不带 `--runtime` 的命令仅生成依赖源码的开发窗口。普通用户请下载本仓库 Releases 的完整程序，已嵌入 Node，无需源码或另装 Node。
+普通使用请下载[发行页](https://github.com/Chumaniac/haptic-bridge-app/releases)的安装包，它自带运行环境，不需要源码或另装 Node。
 
-窗口使用独立19005端口，完整桌面包固定保存模式库与偏好到 `~/Library/Application Support/HapticBridge/studio.json`；仅未指定 `HB_STUDIO_FILE` 的源码开发模式使用 `.local/studio.json`。现有18766预览不受影响。只有两个固定虚拟设备，不连接硬件、不扫描、不中途恢复启用或输出；获取控制、连接与播放都由用户明确操作。原来的会话、CSRF、同源检查和控制权规则保持有效。
+## 程序做什么
 
-固定浅珊瑚色侧栏提供设备、编辑、资料、偏好和记录入口。Command-S使用现有“保存模式”操作，未保存编辑关闭时确认；退出只停止应用自己启动的后台，触发原有停止和会话回收。模式库与偏好保留，设备输出与会话记录不持久化。
+双击「Haptic Bridge.app」打开一个独立窗口，侧栏有设备、编辑、资料、偏好和记录入口。Command-S 保存当前模式；有未保存的编辑时关闭窗口会先询问。退出时只停止程序自己启动的后台服务。
 
-原生检查使用19015端口、独立临时工作目录和非持久 WebKit，不读取正式模式库。构建包不含用户模式、配置或诊断。采用本机临时签名，未作公证发行；软件模拟验收不代表物理硬件验收。
+- 窗口使用端口 19005。
+- 模式库和偏好保存在 `~/Library/Application Support/HapticBridge/studio.json`。
+- 只有两台固定的虚拟设备，不连接或扫描硬件。获取控制权、连接和播放都需要手动操作，重新打开后不会自动恢复。
+- 设备输出和操作记录不保存。
 
-完整可移动程序的构建步骤、运行时闭包和许可要求见[构建说明](../docs/build.md)。
+## 从源码生成开发窗口
 
-2026.11.19 用户版绑定公开 0.1.1：重新构建当前虚拟 Studio、保留首次会话原始失败，重连共享一个在途初始化。应用信息显示项目真实版本，旧包的 1.0.0 占位不再沿用；不包含私有模式候选端口。
+需要 macOS 13 或更高版本、Xcode Command Line Tools 和 Node 24。
+
+```sh
+npm run build
+python3 desktop/build_app.py --output /a/new/output/directory
+```
+
+这样生成的窗口依赖源码目录，只用于开发。生成可以复制到别处的完整程序见[构建说明](../docs/build.md)。
+
+程序使用本机临时签名，没有经过 Apple 公证。

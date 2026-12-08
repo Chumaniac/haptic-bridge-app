@@ -4,88 +4,89 @@
 
 [![Build](https://github.com/Chumaniac/haptic-bridge-app/actions/workflows/user-edition.yml/badge.svg?branch=main)](https://github.com/Chumaniac/haptic-bridge-app/actions/workflows/user-edition.yml) [![License](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
-把触觉模式拆成强度和时长，先看波形，再决定如何播放。
+给应用开发者和触觉交互设计者用的振动节奏编辑工具：把一段触觉模式拆成若干步的强度和时长，先看波形和总时长，再导出 Android 可以直接使用的波形参数。Mac 版可以保存模式库，并用虚拟设备演练播放、暂停和停止。
 
-**[打开波形编辑器 →](https://chumaniac.github.io/haptic-bridge-app/)** · [当前浏览器包](https://github.com/Chumaniac/haptic-bridge-app/releases/tag/showcase-2026.11.16) · [桌面 Studio（2026.11.19）](https://github.com/Chumaniac/haptic-bridge-app/releases/tag/user-2026.11.19)
+**[在浏览器里试用 →](https://chumaniac.github.io/haptic-bridge-app/)** · [下载 Mac 版（Apple 芯片）](https://github.com/Chumaniac/haptic-bridge-app/releases/tag/user-2026.11.19)
 
-浏览器包用于固定节奏、波形预览与参数导出；桌面 Studio 用虚拟设备演练保存和播放。真实设备的支持范围另行核对。
+浏览器试用只画波形和生成文件，不连接设备，也不会让任何设备振动。
 
-进入后，调整四段强度、时长与周期数，点击「预览波形」，再导出 Android 参数或带到本机 Studio。网页只生成波形和文件，不连接或启动实体设备。
+[![Haptic Bridge 的模式参数与波形预览](docs/preview/online.png)](https://chumaniac.github.io/haptic-bridge-app/)
 
-[![Haptic Bridge 的触觉阶段参数与有限周期波形预览](docs/preview/online.png)](https://chumaniac.github.io/haptic-bridge-app/)
+## 可以做什么
 
-*浏览器中的参数与波形预览。点击截图即可编排。*
+- 调整每一步的强度（0–100%）和时长，设置重复的周期数，按比例查看波形。
+- 查看单个周期和整段模式的时长，超过 10 分钟时得到提示。
+- 导出 Android 波形参数，或导出模式库文件带到 Mac 版继续编辑。
+- 在 Mac 版保存最多 20 个模式，用两台虚拟设备演练播放、暂停、取消和急停。
+- 从源码运行控制台，通过自己安装的 Intiface Central 连接实体设备。
 
-浏览器编辑器可以调整四个阶段和周期数。预览、校验和计算都在当前页面完成。
+## 安装 Mac 版
 
+1. 在[发行页](https://github.com/Chumaniac/haptic-bridge-app/releases/tag/user-2026.11.19)下载 `haptic-bridge-app-macos-arm64-2026.11.19.zip`，解压后把「Haptic Bridge」放进「应用程序」。
+2. 打开 Haptic Bridge，按[第一次使用](docs/first-session.md)保存并播放第一个模式。
 
-完整步骤见[首次使用与模板导入](docs/first-session.md)。
+安装包自带运行环境，不需要另装 Node。它没有经过 Apple 公证，系统可能会拦截。可以用发行页的 `SHA256SUMS` 核对下载的文件，或者改为从源码运行。
 
-网页的“第一次编排”提供参数编辑、预览和导出定位。本机 Studio 顶部可随时打开“使用引导”，按保存模式、获取控制、连接虚拟设备、启用与播放的顺序操作。打开引导不会获取控制或播放。
+## 从源码运行
 
-“从固定节奏样例开始”提供起伏、双击和间歇三组参数。载入前会保护未导出的编辑；预览后可直接导出Android参数或模式库。私有Studio的描述候选与本页固定样例分开交付。
-
-## 核心功能
-
-- 修改各阶段的强度与时长，按比例绘制阶梯波形。
-- 比较单个周期与完整模式的时间，校验时长上限。
-- 在本机 Studio 保存模式，用虚拟设备演练播放与停止。
-
-## 本机快速开始
-
-前提：Node 24、npm。实体设备另需用户自行安装 Intiface Central；本版不捆绑它。
+需要 Node 24 和 npm。
 
 ```sh
 git clone https://github.com/Chumaniac/haptic-bridge-app.git
 cd haptic-bridge-app
 npm ci
 npm run build
-HB_STUDIO_FILE="$HOME/Library/Application Support/HapticBridge/studio.json" npm run start:studio
+npm run start:studio
 ```
 
-浏览器只连接本机回环地址。桌面版下载与系统支持以 [Releases](https://github.com/Chumaniac/haptic-bridge-app/releases) 的实际资产为准；没有对应资产时从源码安装。桌面构建方式见 [构建说明](docs/build.md)。
+终端会给出本机地址（默认 `http://127.0.0.1:18766`），用浏览器打开就是模式编辑和虚拟设备。macOS 上也可以双击仓库里的「启动本地工作台.command」。
 
-## 操作步骤
-
-编辑模式 → 连接虚拟设备 → 获取控制权并启用 → 播放/暂停/取消 → 保存或导出模式库
-
-1. 启动 Studio，先在模式编辑器修改步骤、强度和时长；时间线按相对时长显示。保存与播放是独立操作。
-2. 选择虚拟设备，获取控制权、连接并显式启用后才能播放。取消、急停、断连都应清除在途输出，重新连接后需要再次启用。
-3. 保存模式，或导出模式库 JSON。导入先校验并预览，再确认替换；版本冲突时重新读取，不能用旧版本覆盖新编辑。
+连接实体设备用另一个入口。先启动 Intiface Central，再运行：
 
 ```sh
 npm run start
-# 原始 Console：仅显式连接 Intiface；不要把 Studio 虚拟设备当成硬件验收。
 ```
 
-## 保存与边界
+默认地址是 `http://127.0.0.1:18765`。
 
-独立桌面版固定使用 ~/Library/Application Support/HapticBridge/studio.json。CLI 可用 HB_STUDIO_FILE 指定绝对路径；未指定时保留源码开发模式 .local/studio.json。控制权、启用状态、播放状态与会话不会落盘。
+## 导出的 Android 参数
 
-Studio 只有两个虚拟设备。原始 Console 提供单独的 Intiface 接口；真实设备能力、厂商授权、兑换码和远程接口不能由虚拟演示推定可用。模式库最多20个模式、每个64步、总时长10分钟；导入文件上限128 KiB。
+导出的 JSON 有三个字段：`timings`（每一步的毫秒数）、`amplitudes`（0–255 的强度）和 `repeat`。它们对应 Android API 26 及以上的 `VibrationEffect.createWaveform`。周期已经展开写进数组，`repeat` 固定为 −1，表示播放一次后停止。
 
-- [完整使用说明](docs/user-guide.md)
-- [隐私、备份与恢复](docs/privacy.md)
-- [排错与环境检查](docs/troubleshooting.md)
-- [已验证范围](docs/verification.md)
-- [参考项目与许可](docs/references.md)
+## 系统要求
 
-许可证见 [LICENSE](LICENSE)，第三方资料见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+| 用法 | 要求 |
+|---|---|
+| 浏览器试用 | 当前版本的 Chrome、Edge、Safari 或 Firefox |
+| Mac 版 | Apple 芯片，macOS 13.5 或更高 |
+| 源码运行 | Node 24，npm |
+| 实体设备（可选） | 自行安装 [Intiface Central](https://github.com/intiface/intiface-central) |
+
+本项目只在虚拟设备上测试过，没有在实体设备上验证播放和停止。
+
+## 数据保存在哪里
+
+Mac 版把模式库和偏好保存在 `~/Library/Application Support/HapticBridge/studio.json`。从源码运行时默认保存在仓库目录下的 `.local/studio.json`，可以用环境变量 `HB_STUDIO_FILE` 指定别的绝对路径。程序只监听本机地址；控制权、连接和播放状态不会保存。
+
+模式库最多 20 个模式，每个模式最多 64 步，总时长不超过 10 分钟；导入文件不超过 128 KiB。
 
 ## 常见问题
 
-**网页会让设备振动吗？** 网页只绘制信号。完整本机控制台的设备连接和配置要求见[使用指南](docs/user-guide.md)。
+**网页会让设备振动吗？** 不会。网页只画波形和生成文件。
 
-[参与贡献](CONTRIBUTING.md)
+**导入模式库会保留原来的模式吗？** 不会。导入会替换本机的模式库和偏好，导入前先用「导出模式库与设置」备份。
 
-## Android 波形参数
+**没有 Apple 芯片的 Mac 怎么用？** 安装包只有 Apple 芯片版。其他电脑可以用浏览器试用，或者从源码运行。
 
-「导出 Android 波形参数」下载当前编辑值。JSON 内的 timings（毫秒）、amplitudes（0–255）和 repeat 可用于 Android API 26+ 的 VibrationEffect.createWaveform。有限周期已经展开，repeat 固定为 −1。此操作只生成文件。
+## 文档
 
-## 工作区与窄屏操作
+- [第一次使用](docs/first-session.md)
+- [使用说明](docs/user-guide.md)
+- [模式库备份与恢复](docs/studio-recovery.md)
+- [隐私与数据](docs/privacy.md) · [排错](docs/troubleshooting.md)
+- [构建 Mac 程序](docs/build.md) · [Mac 程序说明](desktop/README.md)
+- [设计参考](docs/references.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
 
-网页将信号与参数并列，可下载当前草稿的 Studio 模式库文件。Studio 导入会预览并要求确认替换，建议先导出原模式库。虚拟 Studio 把设备与播放控件放在编辑器旁，显示尚缺的播放条件。模式文件不包含控制权、连接或启用状态。
+## 参与
 
-模式库上一修订、旧路径迁移及只写新文件的[显式恢复说明](docs/studio-recovery.md)。不会恢复控制权或输出，结果未确认时先核对。
-
-历史 [2026.11.11 中文桌面包](https://github.com/Chumaniac/haptic-bridge-app/releases/tag/user-2026.11.11-zh) 保留原附件与地址。
+提交问题或改动前请看[贡献说明](CONTRIBUTING.md)；安全问题见[安全反馈](SECURITY.md)。代码以 [MIT](LICENSE) 许可发布。
