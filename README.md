@@ -10,6 +10,8 @@
 
 浏览器试用只画波形和生成文件，不连接设备，也不会让任何设备振动。页面跟随系统的浅色或深色外观，也可以用右上角的按钮切换；Ctrl/⌘ + Enter 预览，Ctrl/⌘ + S 导出模式库文件，加 Shift 导出 Android 参数。
 
+预览后可展开「核对 Android 参数」，查看单次循环的时长、0–255 强度和展开后的总步数。强度为 0 表示停顿。
+
 [![Haptic Bridge 的模式参数与波形预览](docs/preview/online.png)](https://chumaniac.github.io/haptic-bridge-app/)
 
 ## 可以做什么
