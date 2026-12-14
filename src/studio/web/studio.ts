@@ -161,14 +161,17 @@ function renderState(): void {
   el('draft-state').textContent = dirty ? '草稿 · 尚未保存' : draft.id ? '已载入保存模式' : '新模式';
   if (state && lastEvent !== (state.history.at(-1)?.number ?? 0)) {
     lastEvent = state.history.at(-1)?.number ?? 0;
-    el('history').replaceChildren(...filteredHistory().slice().reverse().map(item => text('li', `${new Date(item.at).toLocaleTimeString('zh-CN', { hour12: false })} · ${translations[item.code] ?? '本地操作'}${item.device === 'virtual-one' ? ' · 单通道设备' : item.device === 'virtual-duo' ? ' · 双通道设备' : ''}`)));
-    if (!filteredHistory().length) el('history').append(text('li', '当前筛选没有操作记录。'));
-    el('history-count').textContent = `当前显示 ${filteredHistory().length} / ${state.history.length} 条；重启后清空。`;
+    const rows = filteredHistory();
+    el('history').replaceChildren(...rows.reverse().map(item => text('li', `${new Date(item.at).toLocaleTimeString('zh-CN', { hour12: false })} · ${translations[item.code] ?? '本地操作'}${item.device === 'virtual-one' ? ' · 单通道设备' : item.device === 'virtual-duo' ? ' · 双通道设备' : ''}`)));
+    if (!rows.length) el('history').append(text('li', '当前筛选没有操作记录。'));
+    el('history-count').textContent = `当前显示 ${rows.length} / ${state.history.length} 条；重启后清空。`;
   }
   el('resource-summary').textContent = state ? `历史 ${state.resources.historySize} / ${state.resources.historyLimit} 条 · 活动播放 ${state.resources.activePlaybacks} · 模拟输出 ${state.resources.outputCommands} 次` : '服务离线，所有控制已禁用。';
 }
 function filteredHistory(): StudioState['history'] {
-  return (state?.history ?? []).filter(item => (!select('history-device').value || item.device === select('history-device').value) && (!select('history-action').value || item.code === select('history-action').value));
+  const device = select('history-device').value;
+  const action = select('history-action').value;
+  return (state?.history ?? []).filter(item => (!device || item.device === device) && (!action || item.code === action));
 }
 for (const id of ['history-device', 'history-action']) select(id).addEventListener('change', () => { lastEvent = -1; renderState(); });
 button('export-history').addEventListener('click', () => {

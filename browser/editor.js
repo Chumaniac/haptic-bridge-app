@@ -1,6 +1,6 @@
 import { preset, maxDuration } from './preset.js';
 
-import { androidWaveform } from './android-waveform.js';
+import { androidWaveform, validatedPeriod, amplitude } from './android-waveform.js';
 
 const showPageError = () => { document.querySelector('#page-error').hidden = false; };
 window.addEventListener('error', showPageError);
@@ -40,19 +40,35 @@ function clear() {
   libraryButton.disabled = exportButton.disabled;
   output.textContent = '请预览当前参数。';
 }
+function readDraft() {
+  return {
+    draft: steps.map(step => ({value:step.level.valueAsNumber, durationMs:step.time.valueAsNumber})),
+    cycles: cyclesInput.valueAsNumber,
+  };
+}
+function download(value, filename) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value,null,2)], {type:'application/json'}));
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    editorDirty = false;
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
 function preview() {
   if (!form.reportValidity()) return null;
-  const draft = steps.map(step => ({value:step.level.valueAsNumber,durationMs:step.time.valueAsNumber}));
-  const cycles = cyclesInput.valueAsNumber;
-  let params;
+  const {draft, cycles} = readDraft();
+  let period;
   try {
-    params = androidWaveform(draft, cycles);
+    period = validatedPeriod(draft, cycles);
   } catch (error) {
     clear();
     output.textContent = error.message;
     return null;
   }
-  const period = draft.reduce((sum,step)=>sum+step.durationMs,0);
   const total = period * cycles;
   let elapsed=0;
   const points = ['M0 120'];
@@ -62,10 +78,10 @@ function preview() {
   }
   trace.setAttribute('d',points.join(' '));
   output.textContent = '一次循环 '+period+' ms · 总时长 '+total+' ms';
-  androidSummary.textContent = `导出 ${params.timings.length} 步 · 强度 0 表示停顿`;
-  androidRows.replaceChildren(...draft.map((_,index)=>{
+  androidSummary.textContent = `导出 ${draft.length * cycles} 步 · 强度 0 表示停顿`;
+  androidRows.replaceChildren(...draft.map((step,index)=>{
     const row = document.createElement('tr');
-    for (const value of [index+1, params.timings[index], params.amplitudes[index]]) {
+    for (const value of [index+1, step.durationMs, amplitude(step.value)]) {
       const cell = document.createElement('td');
       cell.textContent=String(value);
       row.append(cell);
@@ -73,15 +89,13 @@ function preview() {
     return row;
   }));
   androidPreview.hidden = false;
-  return params;
+  return {draft, cycles};
 }
 exportButton.addEventListener('click', () => {
   const params = preview();
   if (!params) return;
   try {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(params,null,2)], {type:'application/json'}));
-    const link = document.createElement('a'); link.href=url; link.download='android-waveform.json'; link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);editorDirty=false;
+    download(androidWaveform(params.draft, params.cycles), 'android-waveform.json');
   } catch (error) { output.textContent=error.message; }
 });
 form.addEventListener('input',()=>{editorDirty=true;clear();});
@@ -93,12 +107,10 @@ libraryButton.addEventListener('click', () => {
   try {
     const name=document.querySelector('#pattern-name').value.trim();
     if (!name || /[\u0000-\u001f\u007f]/u.test(name)) throw Error('请填写有效的模式名称。');
-    const draft=steps.map(s=>({value:s.level.valueAsNumber,durationMs:s.time.valueAsNumber})),cycles=cyclesInput.valueAsNumber;
-    androidWaveform(draft,cycles);
+    const {draft, cycles} = readDraft();
+    validatedPeriod(draft, cycles);
     const library={version:1,preferences:{defaultIntensity:20,defaultDurationMs:1000},patterns:[{id:newId(),name,cycles,steps:draft}]};
-    const url=URL.createObjectURL(new Blob([JSON.stringify(library,null,2)],{type:'application/json'}));
-    const link=document.createElement('a');link.href=url;link.download='haptic-studio-library.json';link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);editorDirty=false;
+    download(library, 'haptic-studio-library.json');
   } catch (error) { output.textContent=error.message; }
 });
 
