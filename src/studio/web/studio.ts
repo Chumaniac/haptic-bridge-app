@@ -118,18 +118,22 @@ async function flushOutput(): Promise<void> {
   catch (error) { if (sentGeneration === generation) { clearOutputs(); fail(error); } }
   finally { outputRunning = false; scheduleOutput(); }
 }
+// Polling should not recreate text nodes or repeat live-region announcements.
+function updateText(target: Element, value: string): void {
+  if (target.textContent !== value) target.textContent = value;
+}
 function renderState(): void {
   const mine = online && state?.control.mine === true;
   button('claim').disabled = !online || busy || !!state?.control.busy;
   button('release').disabled = !mine || busy;
   button('stop-all').disabled = !online;
   button('reconnect').hidden = online;
-  el('control-status').textContent = !online ? '本地服务未连接' : mine ? '此窗口拥有本地控制权' : state?.control.busy ? '其他窗口正在控制，可查看或急停' : '只读状态，获取控制权后开始';
-  el('lease').textContent = mine ? '页面可见时保持会话；离开页面停止并释放控制权。' : '每个页面独立会话，控制权不会自动转移。';
+  updateText(el('control-status'), !online ? '本地服务未连接' : mine ? '此窗口拥有本地控制权' : state?.control.busy ? '其他窗口正在控制，可查看或急停' : '只读状态，获取控制权后开始');
+  updateText(el('lease'), mine ? '页面可见时保持会话；离开页面停止并释放控制权。' : '每个页面独立会话，控制权不会自动转移。');
   buildDeviceViews();
   for (const [id, card] of deviceViews) {
     const device = state?.devices.find(item => item.id === id);
-    card.querySelector('[data-connection]')!.textContent = !online ? '服务离线' : !device?.connected ? '未连接' : device.armed ? '已启用模拟控制' : '已连接 · 控制锁定';
+    updateText(card.querySelector('[data-connection]')!, !online ? '服务离线' : !device?.connected ? '未连接' : device.armed ? '已启用模拟控制' : '已连接 · 控制锁定');
     card.dataset.connection = !online ? 'offline' : !device?.connected ? 'disconnected' : device.armed ? 'armed' : 'locked';
     for (const actionName of ['connect', 'disconnect', 'arm', 'stop']) {
       const target = card.querySelector<HTMLButtonElement>(`[data-action="${actionName}"]`)!;
@@ -138,19 +142,19 @@ function renderState(): void {
     for (const slider of card.querySelectorAll<HTMLInputElement>('input[type="range"]')) {
       const channel = Number(slider.dataset.channel); slider.disabled = !mine || busy || !device?.armed || !!state?.playback;
       if (slider.disabled || (document.activeElement !== slider && !pendingOutputs.has(`${id}:${channel}`))) slider.value = String(online && device ? device.values[channel] : 0);
-      slider.previousElementSibling!.querySelector('output')!.textContent = `${slider.value}%`;
+      updateText(slider.previousElementSibling!.querySelector('output')!, `${slider.value}%`);
     }
   }
   const playback = online ? state?.playback : null;
   const [targetId] = select('play-target').value.split(':'); const target = state?.devices.find(item => item.id === targetId);
   button('play').disabled = !mine || busy || !!playback || !target?.armed || !select('play-pattern').value;
   const requirement = !online ? '先重新连接本地服务。' : !mine ? '先获取本地控制权。' : busy ? '等待当前操作结束。' : playback ? '当前模式播放中，可暂停或取消。' : !select('play-pattern').value ? '先在编辑器保存一个模式。' : !target?.connected ? '先连接所选虚拟设备。' : !target.armed ? '先启用所选虚拟设备的控制。' : '条件已就绪，可播放所选的已保存模式。';
-  if (el('play-requirement').textContent !== requirement) el('play-requirement').textContent = requirement;
+  updateText(el('play-requirement'), requirement);
 
-  button('pause').disabled = !mine || busy || !playback; button('pause').textContent = playback?.status === 'paused' ? '继续播放' : '暂停';
+  button('pause').disabled = !mine || busy || !playback; updateText(button('pause'), playback?.status === 'paused' ? '继续播放' : '暂停');
   button('cancel-play').disabled = !mine || busy || !playback;
-  el('play-status').textContent = playback ? `${playback.status === 'paused' ? '已暂停' : '正在播放'} · ${playback.name} · 第 ${playback.cycle + 1} 轮 / 第 ${playback.step + 1} 步` : state?.lastPlayback === 'completed' ? '播放完成，控制已锁定' : state?.lastPlayback === 'canceled' ? '播放已取消，控制已锁定' : '尚未播放';
-  el('play-time').textContent = playback ? `${(playback.elapsedMs / 1000).toFixed(1)} / ${(playback.totalMs / 1000).toFixed(1)} 秒` : state?.lastPlayback === 'completed' ? '本次播放已完成' : state?.lastPlayback === 'canceled' ? '本次播放已取消' : '等待开始';
+  updateText(el('play-status'), playback ? `${playback.status === 'paused' ? '已暂停' : '正在播放'} · ${playback.name} · 第 ${playback.cycle + 1} 轮 / 第 ${playback.step + 1} 步` : state?.lastPlayback === 'completed' ? '播放完成，控制已锁定' : state?.lastPlayback === 'canceled' ? '播放已取消，控制已锁定' : '尚未播放');
+  updateText(el('play-time'), playback ? `${(playback.elapsedMs / 1000).toFixed(1)} / ${(playback.totalMs / 1000).toFixed(1)} 秒` : state?.lastPlayback === 'completed' ? '本次播放已完成' : state?.lastPlayback === 'canceled' ? '本次播放已取消' : '等待开始');
   el<HTMLProgressElement>('play-progress').value = playback ? playback.elapsedMs / playback.totalMs * 100 : state?.lastPlayback === 'completed' ? 100 : 0;
   for (const id of ['save-pattern', 'save-preferences', 'reset-preferences', 'import-library']) button(id).disabled = !mine || busy;
   button('delete-pattern').disabled = !mine || busy || !draft.id || !!playback;
@@ -158,15 +162,15 @@ function renderState(): void {
   el('pattern-form').inert = busy; el('preferences-form').inert = busy;
   for (const id of ['new-pattern','load-pattern','duplicate-pattern']) button(id).disabled = busy;
   button('add-step').disabled = busy || draft.steps.length >= 64;
-  el('draft-state').textContent = dirty ? '草稿 · 尚未保存' : draft.id ? '已载入保存模式' : '新模式';
+  updateText(el('draft-state'), dirty ? '草稿 · 尚未保存' : draft.id ? '已载入保存模式' : '新模式');
   if (state && lastEvent !== (state.history.at(-1)?.number ?? 0)) {
     lastEvent = state.history.at(-1)?.number ?? 0;
     const rows = filteredHistory();
     el('history').replaceChildren(...rows.reverse().map(item => text('li', `${new Date(item.at).toLocaleTimeString('zh-CN', { hour12: false })} · ${translations[item.code] ?? '本地操作'}${item.device === 'virtual-one' ? ' · 单通道设备' : item.device === 'virtual-duo' ? ' · 双通道设备' : ''}`)));
     if (!rows.length) el('history').append(text('li', '当前筛选没有操作记录。'));
-    el('history-count').textContent = `当前显示 ${rows.length} / ${state.history.length} 条；重启后清空。`;
+    updateText(el('history-count'), `当前显示 ${rows.length} / ${state.history.length} 条；重启后清空。`);
   }
-  el('resource-summary').textContent = state ? `历史 ${state.resources.historySize} / ${state.resources.historyLimit} 条 · 活动播放 ${state.resources.activePlaybacks} · 模拟输出 ${state.resources.outputCommands} 次` : '服务离线，所有控制已禁用。';
+  updateText(el('resource-summary'), state ? `历史 ${state.resources.historySize} / ${state.resources.historyLimit} 条 · 活动播放 ${state.resources.activePlaybacks} · 模拟输出 ${state.resources.outputCommands} 次` : '服务离线，所有控制已禁用。');
 }
 function filteredHistory(): StudioState['history'] {
   const device = select('history-device').value;
