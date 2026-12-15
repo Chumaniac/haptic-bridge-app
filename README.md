@@ -12,7 +12,7 @@
 
 用 **Ctrl/⌘ + O** 打开 v1 JSON（最多 128 KiB、1–20 个模式）。每个模式可编辑 1–64 步，切换时保留修改。Ctrl/⌘ + S 保存整库和偏好，Android 导出只包含当前模式。导出 Android 参数后仍请保留模式库文件，便于继续编辑。
 
-展开「Android 参数」查看每步的时长、强度和导出步数。
+点击「保存全部节奏」可下载能重新打开的文件。展开「查看 Android 开发参数」可查看每步时长、强度和导出步数。
 
 [![Haptic Bridge 的模式参数与波形预览](docs/preview/online.png)](https://chumaniac.github.io/haptic-bridge-app/)
 

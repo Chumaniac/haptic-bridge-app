@@ -28,7 +28,7 @@ function addRow(step) {
   const title = document.createElement('legend');
   row.append(title);
   const level = field(row,'强度（%）',step.value,0,100);
-  const time = field(row,'时长（ms）',step.durationMs,100,30000);
+  const time = field(row,'时长（毫秒）',step.durationMs,100,30000);
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = '−';
@@ -53,7 +53,7 @@ function updateRows() {
     remove.disabled = steps.length === 1;
   });
   addStep.disabled = steps.length >= 64;
-  document.querySelector('#step-count').textContent = steps.length + ' / 64 步';
+  document.querySelector('#step-count').textContent = steps.length + ' 步，最多 64 步';
 }
 preset.steps.forEach(addRow);
 updateRows();
@@ -66,6 +66,7 @@ let active = 0;
 let shapeChanged = true;
 let preferences = {defaultIntensity:20,defaultDurationMs:1000};
 const patternName = document.querySelector('#pattern-name');
+patternName.value = preset.name;
 const status = document.querySelector('#file-status');
 addStep.addEventListener('click', () => {
   if (steps.length >= 64) return;
@@ -79,10 +80,11 @@ const libraryButton = document.querySelector('#export-library');
 function clear(changed = true) {
   shapeChanged ||= changed;
   trace.style.visibility = 'hidden';
+  document.querySelector('#trace-fill').removeAttribute('d');
   androidPreview.hidden = true;
   exportButton.disabled = !form.checkValidity() || steps.reduce((sum,s)=>sum+s.time.valueAsNumber,0) * cyclesInput.valueAsNumber > maxDuration;
   libraryButton.disabled = exportButton.disabled;
-  output.textContent = '请预览当前参数。';
+  output.textContent = exportButton.disabled ? '请检查强度、时长和名称。总时长不能超过 10 分钟。' : '节奏已修改，点击“查看最新波形”更新预览。';
 }
 function readDraft() {
   return {
@@ -124,12 +126,14 @@ function preview(validForm = false) {
       for (const cell of [index+1,durationMs,amplitude(value)]) row.insertCell().textContent=cell;
       return row;
     }));
-    trace.setAttribute('d',points.join(' '));
+    const line=points.join(' ');
+    trace.setAttribute('d',line);
+    document.querySelector('#trace-fill').setAttribute('d',line+'V120H0Z');
     shapeChanged = false;
   }
   trace.style.visibility = '';
-  output.textContent = '一次循环 '+period+' ms · 总时长 '+total+' ms';
-  androidSummary.textContent = `导出 ${draft.length * cycles} 步 · 强度 0 表示停顿`;
+  output.textContent = `每轮 ${period/1000} 秒 × ${cycles} 轮 · 共 ${total/1000} 秒`;
+  androidSummary.textContent = `导出共 ${draft.length * cycles} 步。下表显示一轮，强度 0 表示停顿。`;
   exportButton.disabled = libraryButton.disabled = false;
   androidPreview.hidden = false;
   return {draft, cycles};
@@ -144,8 +148,11 @@ exportButton.addEventListener('click', () => {
 form.addEventListener('input', event => {
   editorDirty = true;
   // A valid cycle edit only affects totals. Keep the expanded parameter table in place.
-  if (event.target === cyclesInput && !androidPreview.hidden && cyclesInput.validity.valid) preview();
+  if ((event.target === cyclesInput || event.target === patternName) && form.checkValidity()) preview(true);
   else clear(list.contains(event.target));
+});
+form.addEventListener('change',event=>{
+  if (list.contains(event.target) && form.checkValidity()) preview(true);
 });
 form.addEventListener('submit',event=>{
   event.preventDefault();
@@ -158,7 +165,7 @@ function keepCurrent() {
   if (!form.reportValidity()) return false;
   try {
     const name = patternName.value.trim();
-    if (!name || /[\u0000-\u001f\u007f]/u.test(name)) throw Error('请填写有效的模式名称。');
+    if (!name || /[\u0000-\u001f\u007f]/u.test(name)) throw Error('请填写节奏名称。');
     const {draft,cycles} = readDraft();
     validatedPeriod(draft,cycles);
     patterns[active] = {id:patterns[active].id,name,cycles,steps:draft};
@@ -178,16 +185,16 @@ selector.addEventListener('change', () => {
 });
 
 const examples={
- wave:{name:'低强起伏',values:[0,10,20,0],durations:[1000,1000,1000,1000]},
+ wave:{name:'轻微起伏',values:[0,10,20,0],durations:[1000,1000,1000,1000]},
  double:{name:'双击提醒',values:[25,0,16,0],durations:[200,200,200,600]},
  pulse:{name:'规律间歇',values:[18,0,18,0],durations:[600,600,600,600]},
 };
 const templateChoice=document.querySelector('#template-choice');
-function describeTemplate(){const e=examples[templateChoice.value];if(!e)return;document.querySelector('#template-detail').textContent=`${e.name} · 最高 ${Math.max(...e.values)}% · 一次循环 ${e.durations.reduce((n,v)=>n+v,0)} ms`;}
+function describeTemplate(){const e=examples[templateChoice.value];if(!e)return;document.querySelector('#template-detail').textContent=`${e.name} · 最高 ${Math.max(...e.values)}% · 每轮 ${e.durations.reduce((n,v)=>n+v,0)/1000} 秒`;}
 templateChoice.addEventListener('change',describeTemplate);
 function replacePattern(library) {
-  if (editorDirty && !window.confirm('将替换尚未导出的参数，继续吗？')) {
-    status.textContent = '已取消，当前参数已保留。';
+  if (editorDirty && !window.confirm('打开文件会替换所有尚未保存的节奏。继续吗？')) {
+    status.textContent = '已取消，当前节奏已保留。';
     return;
   }
   patterns = library.patterns;
@@ -212,7 +219,7 @@ function showPattern(pattern) {
 }
 document.querySelector('#template-load').addEventListener('click',()=>{
   const example=examples[templateChoice.value];
-  if (!example || (editorDirty && !confirm('用样例替换当前模式的参数？其他模式会保留。'))) return;
+  if (!example || (editorDirty && !confirm('用示例替换当前节奏？其他节奏会保留。'))) return;
   editorDirty = true;
   showPattern({
     name:example.name, cycles:1,
@@ -227,15 +234,15 @@ picker.addEventListener('change',async()=>{
   picker.value = '';
   if (!file || openButton.disabled) return;
   openButton.disabled = true;
-  status.textContent = '正在读取模式库…';
+  status.textContent = '正在打开节奏文件…';
   try {
-    if (file.size > maxFileBytes) throw Error('文件超过 128 KiB，请检查模式库大小。');
+    if (file.size > maxFileBytes) throw Error('文件太大，请选择不超过 128 KiB 的节奏文件。');
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     replacePattern(readLibrary(text));
   } catch (error) {
     const message = error instanceof SyntaxError || error instanceof TypeError
-      ? '请选择有效的 UTF-8 JSON 模式库。' : error.message;
-    status.textContent = message + ' 当前参数已保留。';
+      ? '文件格式不对，请打开用“保存全部节奏”下载的 JSON 文件。' : error.message;
+    status.textContent = message + ' 当前节奏已保留。';
   } finally {
     openButton.disabled = false;
   }

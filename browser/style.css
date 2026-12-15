@@ -109,3 +109,20 @@ fieldset:focus-within{border-color:var(--accent)}
 }
 @media print{.theme-toggle,.wave-actions,.pattern-guide{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+#trace-fill{fill:var(--scope-trace);opacity:.14}
+.scope-heading span,output,.step-tools,legend{font-family:var(--font);font-variant-numeric:tabular-nums}
+.scope-heading span{font-size:12px}
+.scope-heading{flex-wrap:wrap}
+output{font-size:15px;font-weight:550}
+.step-hint{color:var(--muted);font-size:13px;margin:8px 0 16px}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:8px 16px 16px;background:var(--paper)}
+legend{padding:0 8px;font-size:13px;font-weight:550}
+fieldset button{border-radius:50%;width:40px;height:40px}
+.wave-actions button,.pattern-guide>summary,button#open-library{font-size:14px}
+@media(max-width:480px){
+  .heading{flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  fieldset{padding:8px 8px 16px}
+  fieldset button{width:48px}
+  #scope{margin:8px 0;min-height:96px}
+}

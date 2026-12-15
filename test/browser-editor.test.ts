@@ -29,7 +29,7 @@ test('the editor offers exactly what the Mac import accepts', () => {
   assert.match(html, /id="cycles"[^>]*min="1"[^>]*max="10"/);
   assert.match(html, /id="pattern-name"[^>]*maxlength="48"/);
   assert.match(script, /field\(row,'强度（%）',step\.value,0,100\)/);
-  assert.match(script, /field\(row,'时长（ms）',step\.durationMs,100,30000\)/);
+  assert.match(script, /field\(row,'时长（毫秒）',step\.durationMs,100,30000\)/);
   const examples = Function(`return (${script.match(/const examples=(\{[\s\S]*?\n\});/)![1]})`)() as Record<string, { name: string; values: number[]; durations: number[] }>;
   const offered = [...html.matchAll(/<option value="(\w+)">([^<]+)<\/option>/g)].map(match => [match[1], match[2]]);
   assert.deepEqual(offered, Object.entries(examples).map(([key, example]) => [key, example.name]));
