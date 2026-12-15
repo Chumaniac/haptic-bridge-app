@@ -1,4 +1,4 @@
-import { preset, maxDuration, maxFileBytes } from './preset.js';
+import { preset, maxFileBytes } from './preset.js';
 
 import { androidWaveform, validatedPeriod, amplitude, readLibrary } from './android-waveform.js';
 
@@ -57,7 +57,7 @@ function addRow(step) {
     row.remove();
     updateRows();
     editorDirty = true;
-    clear();
+    refresh(true);
     steps[Math.min(index,steps.length-1)].level.focus();
   });
   row.append(remove);
@@ -91,20 +91,24 @@ addStep.addEventListener('click', () => {
   addRow({value:preferences.defaultIntensity,durationMs:preferences.defaultDurationMs});
   updateRows();
   editorDirty = true;
-  clear();
+  refresh(true);
   steps.at(-1).level.focus();
 });
 const libraryButton = document.querySelector('#export-library');
-function clear(changed = true) {
+function refresh(changed) {
   shapeChanged ||= changed;
+  if (form.checkValidity()) preview(true);
+  else clear('请检查强度、时长、轮数和名称。');
+}
+function clear(message) {
+  shapeChanged = true;
+  document.querySelector('#trace-fill').removeAttribute('d');
   trace.style.visibility = 'hidden';
   axis.hidden = true;
   highlightStep(null);
-  document.querySelector('#trace-fill').removeAttribute('d');
   androidPreview.hidden = true;
-  exportButton.disabled = !form.checkValidity() || steps.reduce((sum,s)=>sum+s.time.valueAsNumber,0) * cyclesInput.valueAsNumber > maxDuration;
-  libraryButton.disabled = exportButton.disabled;
-  output.textContent = exportButton.disabled ? '请检查强度、时长和名称。总时长不能超过 10 分钟。' : '节奏已修改，点击“查看最新波形”更新预览。';
+  exportButton.disabled = libraryButton.disabled = true;
+  output.textContent = message;
 }
 function readDraft() {
   return {
@@ -131,23 +135,27 @@ function preview(validForm = false) {
   try {
     period = validatedPeriod(draft, cycles);
   } catch (error) {
-    clear();
-    output.textContent = error.message;
+    clear(error.message);
     return null;
   }
   const total = period * cycles;
   if (shapeChanged) {
     let elapsed=0;
     const points = ['M0 120'];
-    androidRows.replaceChildren(...draft.map(({value,durationMs},index)=>{
+    // Share rows across edits so typing in one field keeps the other cells intact.
+    while (androidRows.rows.length > draft.length) androidRows.deleteRow(-1);
+    draft.forEach(({value,durationMs},index)=>{
       steps[index].start = 600*elapsed/period;
       steps[index].width = 600*durationMs/period;
       elapsed += durationMs;
       points.push('V'+(120-value),'H'+(600*elapsed/period).toFixed(2));
-      const row = document.createElement('tr');
-      for (const cell of [index+1,durationMs,amplitude(value)]) row.insertCell().textContent=cell;
-      return row;
-    }));
+      const row = androidRows.rows[index] ?? androidRows.insertRow();
+      [index+1,durationMs,amplitude(value)].forEach((number,column) => {
+        const cell = row.cells[column] ?? row.insertCell();
+        const text = String(number);
+        if (cell.textContent !== text) cell.textContent = text;
+      });
+    });
     const line=points.join(' ');
     trace.setAttribute('d',line);
     document.querySelector('#trace-fill').setAttribute('d',line+'V120H0Z');
@@ -173,12 +181,7 @@ exportButton.addEventListener('click', () => {
 });
 form.addEventListener('input', event => {
   editorDirty = true;
-  // A valid cycle edit only affects totals. Keep the expanded parameter table in place.
-  if ((event.target === cyclesInput || event.target === patternName) && form.checkValidity()) preview(true);
-  else clear(list.contains(event.target));
-});
-form.addEventListener('change',event=>{
-  if (list.contains(event.target) && form.checkValidity()) preview(true);
+  refresh(list.contains(event.target));
 });
 form.addEventListener('submit',event=>{
   event.preventDefault();
