@@ -135,9 +135,9 @@ export class StudioCore {
     const playback = this.playback;
     return {
       simulation: true, control: { mine: this.owner?.id === actor, busy: this.owner !== null, leaseRemainingMs: Math.max(0, Math.round((this.owner?.expires ?? 0) - this.now())) },
-      devices: structuredClone(this.devices),
+      devices: this.devices.map(d => ({ ...d, values: [...d.values], sequence: [...d.sequence] })),
       playback: playback ? { status: playback.status, deviceId: playback.id, channel: playback.channel, patternId: playback.pattern.id, name: playback.pattern.name, ...this.position(playback) } : null,
-      lastPlayback: this.lastPlayback, history: structuredClone(this.history),
+      lastPlayback: this.lastPlayback, history: this.history.map(entry => ({ ...entry })),
       resources: { timers: this.timer ? 1 : 0, historySize: this.history.length, historyLimit: limits.history, outputCommands: this.outputs, activePlaybacks: playback ? 1 : 0 },
     };
   }

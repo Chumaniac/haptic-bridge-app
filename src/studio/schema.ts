@@ -10,12 +10,13 @@ const fields = {
   cycles: z.number().int().min(1).max(10),
   steps: z.array(z.strictObject({ value: z.number().int().min(0).max(100), durationMs: z.number().int().min(100).max(30000) })).min(1).max(limits.steps),
 };
+export const duration = (pattern: {steps: readonly {durationMs:number}[]; cycles:number}) => pattern.steps.reduce((sum, step) => sum + step.durationMs, 0) * pattern.cycles;
 export const patternDraftSchema = z.strictObject({ ...fields, id: z.uuid().optional() }).refine(
-  item => item.steps.reduce((sum, step) => sum + step.durationMs, 0) * item.cycles <= limits.playbackMs,
+  item => duration(item) <= limits.playbackMs,
   { message: '模式总时长不能超过十分钟。' },
 );
 export const patternSchema = z.strictObject({ ...fields, id: z.uuid() }).refine(
-  item => item.steps.reduce((sum, step) => sum + step.durationMs, 0) * item.cycles <= limits.playbackMs,
+  item => duration(item) <= limits.playbackMs,
 );
 export const librarySchema = z.strictObject({
   version: z.literal(1), preferences: preferencesSchema, patterns: z.array(patternSchema).max(limits.patterns),
@@ -28,7 +29,6 @@ export type Pattern = z.infer<typeof patternSchema>;
 export type PatternDraft = z.infer<typeof patternDraftSchema>;
 export type Library = z.infer<typeof librarySchema>;
 export type Persisted = z.infer<typeof persistedSchema>;
-export const duration = (pattern: Pick<Pattern, 'steps' | 'cycles'>) => pattern.steps.reduce((sum, step) => sum + step.durationMs, 0) * pattern.cycles;
 export function initialLibrary(): Persisted {
   return { revision: 0, data: { version: 1, preferences: { ...defaults }, patterns: [
     { id: '00000000-0000-4000-8000-000000000001', name: '轻缓起伏', cycles: 1, steps: [{ value: 10, durationMs: 1000 }, { value: 30, durationMs: 1000 }, { value: 10, durationMs: 1000 }, { value: 0, durationMs: 1000 }] },

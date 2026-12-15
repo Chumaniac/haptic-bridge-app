@@ -185,21 +185,24 @@ button('export-history').addEventListener('click', () => {
   notify(`已导出 ${rows.length} 条虚拟设备记录，不含会话凭据。`);
 });
 function readDraft(): PatternDraft {
-  return { ...(draft.id ? { id: draft.id } : {}), name: input('pattern-name').value.trim(), cycles: Number(input('pattern-cycles').value), steps: draft.steps.map(step => ({ ...step })) };
+  return { ...(draft.id ? { id: draft.id } : {}), name: input('pattern-name').value.trim(), cycles: Number(input('pattern-cycles').value), steps: draft.steps };
 }
-function updatePreview(): void {
+function updatePreview(changed: number | 'all' | 'metadata' = 'all'): void {
   draft = readDraft();
   const total = draft.steps.reduce((sum, step) => sum + step.durationMs, 0) * draft.cycles;
   el('total-duration').textContent = Number.isFinite(total) ? `${draft.steps.length} 步 · 合计 ${(total / 1000).toFixed(1)} 秒` : `${draft.steps.length} 步 · 总时长待核对`;
   input('pattern-cycles').setCustomValidity(Number.isFinite(total) && total <= 600000 ? '' : '总时长不能超过十分钟。');
-  const bars = draft.steps.map((step, index) => {
+  if (changed === 'metadata') return;
+  function barFor(step: PatternDraft['steps'][number],index: number) {
     const bar = text('span', ''); bar.style.setProperty('--strength', String(Math.min(100, Math.max(0, step.value || 0)))); bar.style.setProperty('--duration', String(step.durationMs || 100)); bar.title = `第 ${index + 1} 步：${step.value}% · ${step.durationMs / 1000} 秒`;
     if (draft.steps.length <= 8) {
       const value = text('b', Number.isFinite(step.value) ? `${step.value}%` : '—', 'timeline-value'); value.setAttribute('aria-hidden', 'true'); bar.append(value);
     }
     return bar;
-  });
-  el('timeline').replaceChildren(...bars); button('add-step').disabled = draft.steps.length >= 64;
+  }
+  const timeline = el('timeline');
+  if (changed === 'all') timeline.replaceChildren(...draft.steps.map(barFor));
+  else timeline.children[changed]!.replaceWith(barFor(draft.steps[changed]!,changed));
 }
 function renderEditor(): void {
   input('pattern-name').value = draft.name; input('pattern-cycles').value = String(draft.cycles);
@@ -209,7 +212,7 @@ function renderEditor(): void {
       const field = document.createElement('input'); field.type = 'number'; field.required = true;
       field.min = kind === 'value' ? '0' : '0.1'; field.max = kind === 'value' ? '100' : '30'; field.step = kind === 'value' ? '1' : '0.1'; field.value = String(kind === 'value' ? step.value : step.durationMs / 1000);
       field.setAttribute('aria-label', `第 ${index + 1} 步${kind === 'value' ? '强度' : '时长（秒）'}`);
-      field.addEventListener('input', () => { draft.steps[index]![kind] = kind === 'value' ? field.valueAsNumber : Math.round(field.valueAsNumber * 1000); dirty = true; updatePreview(); renderState(); }); row.append(field);
+      field.addEventListener('input', () => { draft.steps[index]![kind] = kind === 'value' ? field.valueAsNumber : Math.round(field.valueAsNumber * 1000); dirty = true; updatePreview(index); renderState(); }); row.append(field);
     }
     const actions = text('div', '', 'step-actions');
     for (const operation of ['up', 'down', 'remove'] as const) {
@@ -220,7 +223,7 @@ function renderEditor(): void {
         draft = readDraft();
         if (operation === 'remove') draft.steps.splice(index, 1);
         else { const next = index + (operation === 'up' ? -1 : 1); [draft.steps[index], draft.steps[next]] = [draft.steps[next]!, draft.steps[index]!]; }
-        dirty = true; renderEditor(); renderState();
+        dirty = true; renderEditor();
       }); actions.append(target);
     }
     row.append(actions); return row;
@@ -293,7 +296,7 @@ button('stop-all').addEventListener('click', () => {
 button('load-pattern').addEventListener('click', () => void (async () => { if (!busy && await discardDraft() && !busy) { const pattern = library?.data.patterns.find(item => item.id === select('patterns').value); if (pattern) loadPattern(pattern); } })());
 button('new-pattern').addEventListener('click', () => void (async () => { if (!busy && await discardDraft() && !busy) loadPattern(); })());
 button('refresh-library').addEventListener('click', () => void action(async () => { const result = await request('/api/library', undefined, false) as unknown as Persisted; acceptLibrary(result); }, '已刷新保存资料，未保存的草稿保留。'));
-for (const id of ['pattern-name', 'pattern-cycles']) input(id).addEventListener('input', () => { dirty = true; updatePreview(); renderState(); });
+for (const id of ['pattern-name', 'pattern-cycles']) input(id).addEventListener('input', () => { dirty = true; updatePreview('metadata'); renderState(); });
 button('add-step').addEventListener('click', () => {
   if (busy || draft.steps.length >= 64) return; draft = readDraft(); const preferences = library?.data.preferences ?? { defaultIntensity: 20, defaultDurationMs: 1000 };
   draft.steps.push({ value: preferences.defaultIntensity, durationMs: preferences.defaultDurationMs }); dirty = true; renderEditor();
@@ -302,7 +305,7 @@ button('duplicate-pattern').addEventListener('click', () => { if (busy) return; 
 el<HTMLFormElement>('pattern-form').addEventListener('submit', event => {
   event.preventDefault(); if (!el<HTMLFormElement>('pattern-form').reportValidity()) return;
   void action(async () => {
-    const before = new Set(library?.data.patterns.map(item => item.id)); const savedDraft = readDraft();
+    const before = new Set(library?.data.patterns.map(item => item.id)); const savedDraft = structuredClone(readDraft());
     const result = await request('/api/library/save', { revision: draftRevision, pattern: savedDraft }, false);
     if (!result.library) throw new Error('没有收到保存结果。');
     dirty = false; acceptLibrary(result.library); if (result.state) state = result.state;

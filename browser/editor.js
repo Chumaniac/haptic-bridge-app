@@ -1,8 +1,6 @@
 import { preset, maxDuration, maxFileBytes } from './preset.js';
 
-import { androidWaveform, validatedPeriod, amplitude } from './android-waveform.js';
-
-import { readSinglePattern } from './single-pattern.js';
+import { androidWaveform, validatedPeriod, amplitude, readLibrary } from './android-waveform.js';
 
 const showPageError = () => { document.querySelector('#page-error').hidden = false; };
 window.addEventListener('error', showPageError);
@@ -62,7 +60,10 @@ updateRows();
 const form = document.querySelector('form');
 const cyclesInput = document.querySelector('#cycles');
 let editorDirty=false;
-let patternId;
+const selector = document.querySelector('#pattern-select');
+let patterns = [{...preset,id:newId()}];
+let active = 0;
+let shapeChanged = true;
 let preferences = {defaultIntensity:20,defaultDurationMs:1000};
 const patternName = document.querySelector('#pattern-name');
 const status = document.querySelector('#file-status');
@@ -75,9 +76,9 @@ addStep.addEventListener('click', () => {
   steps.at(-1).level.focus();
 });
 const libraryButton = document.querySelector('#export-library');
-function clear() {
-  trace.removeAttribute('d');
-  androidRows.replaceChildren();
+function clear(changed = true) {
+  shapeChanged ||= changed;
+  trace.style.visibility = 'hidden';
   androidPreview.hidden = true;
   exportButton.disabled = !form.checkValidity() || steps.reduce((sum,s)=>sum+s.time.valueAsNumber,0) * cyclesInput.valueAsNumber > maxDuration;
   libraryButton.disabled = exportButton.disabled;
@@ -90,7 +91,7 @@ function readDraft() {
   };
 }
 function download(value, filename) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value,null,2)], {type:'application/json'}));
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value)], {type:'application/json'}));
   try {
     const link = document.createElement('a');
     link.href = url;
@@ -101,8 +102,8 @@ function download(value, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
-function preview() {
-  if (!form.reportValidity()) return null;
+function preview(validForm = false) {
+  if (!validForm && !form.reportValidity()) return null;
   const {draft, cycles} = readDraft();
   let period;
   try {
@@ -113,24 +114,23 @@ function preview() {
     return null;
   }
   const total = period * cycles;
-  let elapsed=0;
-  const points = ['M0 120'];
-  for(const step of draft) {
-    elapsed += step.durationMs;
-    points.push('V'+(120-step.value),'H'+(600*elapsed/period).toFixed(2));
+  if (shapeChanged) {
+    let elapsed=0;
+    const points = ['M0 120'];
+    androidRows.replaceChildren(...draft.map(({value,durationMs},index)=>{
+      elapsed += durationMs;
+      points.push('V'+(120-value),'H'+(600*elapsed/period).toFixed(2));
+      const row = document.createElement('tr');
+      for (const cell of [index+1,durationMs,amplitude(value)]) row.insertCell().textContent=cell;
+      return row;
+    }));
+    trace.setAttribute('d',points.join(' '));
+    shapeChanged = false;
   }
-  trace.setAttribute('d',points.join(' '));
+  trace.style.visibility = '';
   output.textContent = '一次循环 '+period+' ms · 总时长 '+total+' ms';
   androidSummary.textContent = `导出 ${draft.length * cycles} 步 · 强度 0 表示停顿`;
-  androidRows.replaceChildren(...draft.map((step,index)=>{
-    const row = document.createElement('tr');
-    for (const value of [index+1, step.durationMs, amplitude(step.value)]) {
-      const cell = document.createElement('td');
-      cell.textContent=String(value);
-      row.append(cell);
-    }
-    return row;
-  }));
+  exportButton.disabled = libraryButton.disabled = false;
   androidPreview.hidden = false;
   return {draft, cycles};
 }
@@ -141,24 +141,40 @@ exportButton.addEventListener('click', () => {
     download(androidWaveform(params.draft, params.cycles), 'android-waveform.json');
   } catch (error) { output.textContent=error.message; }
 });
-form.addEventListener('input',()=>{editorDirty=true;clear();});
+form.addEventListener('input', event => {
+  editorDirty = true;
+  // A valid cycle edit only affects totals. Keep the expanded parameter table in place.
+  if (event.target === cyclesInput && !androidPreview.hidden && cyclesInput.validity.valid) preview();
+  else clear(list.contains(event.target));
+});
 form.addEventListener('submit',event=>{
   event.preventDefault();
-  preview();
+  preview(true);
   output.scrollIntoView({block:'nearest'});
 });
 preview();
 
-libraryButton.addEventListener('click', () => {
-  if (!form.reportValidity()) return;
+function keepCurrent() {
+  if (!form.reportValidity()) return false;
   try {
-    const name=patternName.value.trim();
+    const name = patternName.value.trim();
     if (!name || /[\u0000-\u001f\u007f]/u.test(name)) throw Error('请填写有效的模式名称。');
-    const {draft, cycles} = readDraft();
-    validatedPeriod(draft, cycles);
-    const library={version:1,preferences,patterns:[{id:patternId ??= newId(),name,cycles,steps:draft}]};
-    download(library, 'haptic-studio-library.json');
-  } catch (error) { output.textContent=error.message; }
+    const {draft,cycles} = readDraft();
+    validatedPeriod(draft,cycles);
+    patterns[active] = {id:patterns[active].id,name,cycles,steps:draft};
+    if (selector.options.length) selector.options[active].textContent = label(patterns[active],active);
+    return true;
+  } catch (error) { output.textContent=error.message; return false; }
+}
+libraryButton.addEventListener('click', () => {
+  if (keepCurrent()) download({version:1,preferences,patterns}, 'haptic-studio-library.json');
+});
+function label(pattern,index) {return (index+1)+' / '+patterns.length+' · '+pattern.name;}
+selector.addEventListener('change', () => {
+  const next = selector.selectedIndex;
+  if (!keepCurrent()) { selector.selectedIndex=active; return; }
+  active = next;
+  showPattern(patterns[active]);
 });
 
 const examples={
@@ -169,31 +185,39 @@ const examples={
 const templateChoice=document.querySelector('#template-choice');
 function describeTemplate(){const e=examples[templateChoice.value];if(!e)return;document.querySelector('#template-detail').textContent=`${e.name} · 最高 ${Math.max(...e.values)}% · 一次循环 ${e.durations.reduce((n,v)=>n+v,0)} ms`;}
 templateChoice.addEventListener('change',describeTemplate);
-function replacePattern(pattern, imported) {
+function replacePattern(library) {
   if (editorDirty && !window.confirm('将替换尚未导出的参数，继续吗？')) {
     status.textContent = '已取消，当前参数已保留。';
     return;
   }
-  patternId = pattern.id;
-  preferences = pattern.preferences ?? {defaultIntensity:20,defaultDurationMs:1000};
+  patterns = library.patterns;
+  preferences = library.preferences;
+  active = 0;
+  editorDirty = false;
+  selector.replaceChildren(...patterns.map((pattern,i)=>new Option(label(pattern,i),pattern.id)));
+  selector.parentElement.hidden = patterns.length < 2;
+  showPattern(patterns[0]);
+}
+function showPattern(pattern) {
+  shapeChanged = true;
   patternName.value = pattern.name;
   cyclesInput.value = pattern.cycles;
   list.replaceChildren();
   steps.length = 0;
   pattern.steps.forEach(addRow);
   updateRows();
-  editorDirty = !imported;
   preview();
   status.textContent = '已载入「' + pattern.name + '」 · ' + steps.length + ' 步';
   steps[0].level.focus();
 }
 document.querySelector('#template-load').addEventListener('click',()=>{
   const example=examples[templateChoice.value];
-  if (!example) return;
-  replacePattern({
+  if (!example || (editorDirty && !confirm('用样例替换当前模式的参数？其他模式会保留。'))) return;
+  editorDirty = true;
+  showPattern({
     name:example.name, cycles:1,
     steps:example.values.map((value,i)=>({value,durationMs:example.durations[i]}))
-  }, false);
+  });
 });
 const picker = document.querySelector('#open-file');
 const openButton = document.querySelector('#open-library');
@@ -205,9 +229,9 @@ picker.addEventListener('change',async()=>{
   openButton.disabled = true;
   status.textContent = '正在读取模式库…';
   try {
-    if (file.size > maxFileBytes) throw Error('文件超过 128 KiB，请选择单个模式。');
+    if (file.size > maxFileBytes) throw Error('文件超过 128 KiB，请检查模式库大小。');
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-    replacePattern(readSinglePattern(text),true);
+    replacePattern(readLibrary(text));
   } catch (error) {
     const message = error instanceof SyntaxError || error instanceof TypeError
       ? '请选择有效的 UTF-8 JSON 模式库。' : error.message;

@@ -1,3 +1,4 @@
+import type { Library } from '../schema.ts';
 type Step = {value: number; durationMs: number};
 
 export function validatedPeriod(steps: readonly Step[], cycles: number) {
@@ -33,4 +34,35 @@ export function androidWaveform(steps: readonly Step[], cycles: number) {
     }
   }
   return {timings, amplitudes, repeat: -1};
+}
+
+// Keep the static editor dependency-free. Reject unknown fields rather than lose them on export.
+function fields(value: object, count: number) {
+  return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === count;
+}
+
+export function readLibrary(text: string): Library {
+  const data: Library = JSON.parse(text);
+  if (!fields(data,3) || data.version !== 1 || !Array.isArray(data.patterns) ||
+      !data.patterns.length || data.patterns.length > 20 || !fields(data.preferences,2)) {
+    throw Error('请选择包含 1–20 个模式的 v1 模式库。');
+  }
+  const {defaultIntensity,defaultDurationMs} = data.preferences;
+  validatedPeriod([{value:defaultIntensity,durationMs:defaultDurationMs}],1);
+  const ids = new Set<string>();
+  for (const pattern of data.patterns) {
+    if (!fields(pattern,4) || !Array.isArray(pattern.steps) || pattern.steps.some(step=>!fields(step,2))) {
+      throw Error('模式字段或步骤无效。');
+    }
+    const {id,name,steps,cycles} = pattern;
+    if (typeof id !== 'string' || !/^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(id) || ids.has(id)) {
+      throw Error('模式编号无效或重复。');
+    }
+    if (typeof name !== 'string' || !name.trim() || name.length > 48 || /[\u0000-\u001f\u007f]/u.test(name)) {
+      throw Error('模式名称无效。');
+    }
+    ids.add(id);
+    validatedPeriod(steps,cycles);
+  }
+  return data;
 }

@@ -10,22 +10,25 @@ test('Android export preserves pauses, finite cycles and amplitude endpoints', (
   assert.throws(()=>androidWaveform(Array(3).fill({value:100,durationMs:30000}),10));
 });
 
-import { readSinglePattern } from '../src/studio/web/single-pattern.ts';
-import { initialLibrary } from '../src/studio/schema.ts';
+import { readLibrary } from '../src/studio/web/android-waveform.ts';
+import { initialLibrary, librarySchema } from '../src/studio/schema.ts';
 
-test('web import preserves one mode and refuses to truncate or accept invalid data', () => {
+test('web library round trips every pattern, rejects malformed siblings and duplicate IDs', () => {
   const data = initialLibrary().data;
-  assert.throws(() => readSinglePattern(JSON.stringify(data)));
-  const item = data.patterns[0]!;
-  data.patterns = [item];
-  const parse = () => readSinglePattern(JSON.stringify(data));
-  assert.deepEqual(parse(), {...item,preferences:data.preferences});
-  item.steps = Array(64).fill({value:0,durationMs:100});
-  assert.equal(parse().steps.length,64);
-  item.steps.push(item.steps[0]!);
+  const parse = () => readLibrary(JSON.stringify(data));
+  assert.deepEqual(parse(), librarySchema.parse(data));
+  const [first, last] = data.patterns;
+  last!.steps = Array(64).fill({value:0,durationMs:100});
+  assert.equal(parse().patterns[1]!.steps.length,64);
+  last!.steps.push(last!.steps[0]!);
   assert.throws(parse);
-  item.steps = [{value:100,durationMs:100}];
+  last!.steps.pop();
+  assert.throws(() => readLibrary(JSON.stringify({...data, extra:true})));
+  assert.throws(() => readLibrary(JSON.stringify({...data, patterns:[]})));
+  assert.throws(() => readLibrary(JSON.stringify({...data, patterns:[first,first]})));
+  data.patterns = [first!];
+  assert.deepEqual(parse(),data);
   data.preferences.defaultIntensity = 101;
   assert.throws(parse);
-  assert.throws(()=>readSinglePattern('{'));
+  assert.throws(()=>readLibrary('{'));
 });

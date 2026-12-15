@@ -127,3 +127,17 @@ test('a failed disk commit does not change in-memory settings or poison the next
     assert.equal((await StudioStore.load(file)).snapshot().data.preferences.defaultIntensity, 31);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test('snapshot edits cannot change the control state or retained history', () => {
+  const core = new StudioCore({ autoTick: false });
+  core.record('output');
+  const copy = core.snapshot('reader');
+  copy.history[0]!.code = 'arm';
+  copy.devices[0]!.values[0] = 99;
+  copy.devices[0]!.sequence[0] = 99;
+  const fresh = core.snapshot('reader');
+  assert.equal(fresh.history[0]!.code,'output');
+  assert.deepEqual(fresh.devices[0]!.values,[0]);
+  assert.deepEqual(fresh.devices[0]!.sequence,[0]);
+  core.close();
+});
