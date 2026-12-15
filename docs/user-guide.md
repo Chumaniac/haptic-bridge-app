@@ -1,6 +1,6 @@
 # 使用说明
 
-## 主流程
+## 在工作台编辑振动
 
 编辑模式 → 保存 → 获取控制权 → 连接并启用虚拟设备 → 播放、暂停或取消 → 导出模式库
 
@@ -23,6 +23,8 @@
 
 ## 数据位置
 
+Windows 便携工作台使用 `%LOCALAPPDATA%\HapticBridge\studio.json`，Linux 使用 `~/.local/share/HapticBridge/studio.json`。
+
 Mac 版把模式库和偏好保存在 `~/Library/Application Support/HapticBridge/studio.json`。从源码运行时默认是仓库目录下的 `.local/studio.json`，可以用 `HB_STUDIO_FILE` 指定别的绝对路径。控制权、启用状态、播放状态和操作记录不会保存。
 
 换电脑时先退出程序，复制 `studio.json` 到新电脑的相同位置。恢复上一次保存的版本见[模式库备份与恢复](studio-recovery.md)。
@@ -33,4 +35,4 @@ Mac 版和源码运行都只在当前电脑上打开，手机不能直接访问�
 
 ## 实体设备
 
-从源码运行 `npm run start` 打开控制台，它通过本机的 Intiface Central 连接实体设备。控制台也有演示模式，使用虚拟设备。本项目没有在实体设备上验证过播放和停止，使用前请自行确认设备的实际反应。
+从源码运行 `npm run start` 打开控制台，它通过本机的 Intiface Central 连接实体设备。控制台也有演示模式，使用虚拟设备。实体设备上的播放和停止尚待验证。

@@ -4,13 +4,18 @@
 
 [![Build](https://github.com/Chumaniac/haptic-bridge-app/actions/workflows/user-edition.yml/badge.svg?branch=main)](https://github.com/Chumaniac/haptic-bridge-app/actions/workflows/user-edition.yml) [![License](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
-做一条手机消息提醒，想让它轻振两下，中间停一会儿？在 Haptic Bridge 里调节每次振动的强度和时间，看清整段节奏有多长，再把参数交给 Android 开发者。
+调整每次振动的强度、时长和停顿，预览波形，导出 Android 参数。
 
-**[设计一段振动提醒](https://chumaniac.github.io/haptic-bridge-app/)** · [下载 Mac 版（Apple 芯片）](https://github.com/Chumaniac/haptic-bridge-app/releases/tag/user-2026.11.19)
+**[在线设计振动节奏](https://chumaniac.github.io/haptic-bridge-app/)**　可从「双击提醒」开始，强度设为 0 表示停顿。
 
-1. 选择「双击提醒」，点「使用这个节奏」。改变每一步的时长，强度设为 0 就是停顿。
-2. 查看波形和总时长。网页只做预览，不会让设备振动。Mac 版可以在虚拟设备上演练播放和暂停。
-3. 想以后接着改，点「保存全部节奏」。只想把当前效果放进应用，点「导出 Android 参数」。
+## 下载
+
+| 版本 | 用途 | 下载 |
+| --- | --- | --- |
+| 工作台 | 保存多组节奏，用虚拟设备演练播放和暂停 | [Windows x64](https://github.com/Chumaniac/haptic-bridge-app/releases/download/desktop-2026.12.15/HapticBridge-workbench-windows-x64.zip) · [Mac（Apple 芯片）](https://github.com/Chumaniac/haptic-bridge-app/releases/download/user-2026.11.19/haptic-bridge-app-macos-arm64-2026.11.19.zip) · [Linux x64](https://github.com/Chumaniac/haptic-bridge-app/releases/download/desktop-2026.12.15/HapticBridge-workbench-linux-x64.tar.gz) |
+| 轻量版 | 编辑波形、保存节奏文件、导出 Android 参数 | [Windows x64](https://github.com/Chumaniac/haptic-bridge-app/releases/download/desktop-2026.12.15/HapticBridge-offline-windows-x64.zip) · [Linux x64](https://github.com/Chumaniac/haptic-bridge-app/releases/download/desktop-2026.12.15/HapticBridge-offline-linux-x64.tar.gz) |
+
+工作台解压后，Windows 双击 `Start.cmd`，Linux 运行 `./start.sh`。使用时保留终端窗口，按 Ctrl+C 退出。 轻量版解压后运行 `HapticBridge.exe` 或 `./HapticBridge`。
 
 [![Haptic Bridge 的节奏编排与波形预览](docs/preview/online.png)](https://chumaniac.github.io/haptic-bridge-app/)
 
@@ -70,7 +75,7 @@ npm run start
 | 源码运行 | Node 24，npm |
 | 实体设备（可选） | 自行安装 [Intiface Central](https://github.com/intiface/intiface-central) |
 
-本项目只在虚拟设备上测试过，没有在实体设备上验证播放和停止。
+播放与停止已在虚拟设备上测试，实体设备待验证。
 
 ## 数据保存在哪里
 
@@ -84,7 +89,7 @@ Mac 版把模式库和偏好保存在 `~/Library/Application Support/HapticBridg
 
 **导入模式库会保留原来的模式吗？** 不会。导入会替换本机的模式库和偏好，导入前先用「导出模式库与设置」备份。
 
-**没有 Apple 芯片的 Mac 怎么用？** 安装包只有 Apple 芯片版。其他电脑可以用浏览器试用，或者从源码运行。
+**Intel Mac** 可用网页版编辑节奏，也可从源码运行本机工作台。
 
 ## 文档
 
