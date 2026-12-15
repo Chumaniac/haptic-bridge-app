@@ -4,17 +4,21 @@
 
 [![Build](https://github.com/Chumaniac/haptic-bridge-app/actions/workflows/user-edition.yml/badge.svg?branch=main)](https://github.com/Chumaniac/haptic-bridge-app/actions/workflows/user-edition.yml) [![License](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
-给应用开发者和触觉交互设计者用的振动节奏编辑工具：把一段触觉模式拆成若干步的强度和时长，先看波形和总时长，再导出 Android 可以直接使用的波形参数。Mac 版可以保存模式库，并用虚拟设备演练播放、暂停和停止。
+做一条手机消息提醒，想让它轻振两下，中间停一会儿？在 Haptic Bridge 里调节每次振动的强度和时间，看清整段节奏有多长，再把参数交给 Android 开发者。
 
-**[在浏览器里试用 →](https://chumaniac.github.io/haptic-bridge-app/)** · [下载 Mac 版（Apple 芯片）](https://github.com/Chumaniac/haptic-bridge-app/releases/tag/user-2026.11.19)
+**[设计一段振动提醒](https://chumaniac.github.io/haptic-bridge-app/)** · [下载 Mac 版（Apple 芯片）](https://github.com/Chumaniac/haptic-bridge-app/releases/tag/user-2026.11.19)
 
-网页版可预览和导出波形，不连接设备。按 Ctrl/⌘ + Enter 预览，Ctrl/⌘ + S 导出模式库，Ctrl/⌘ + Shift + S 导出 Android 参数。
+1. 选择「双击提醒」，点「使用这个节奏」。改变每一步的时长，强度设为 0 就是停顿。
+2. 查看波形和总时长。网页只做预览，不会让设备振动。Mac 版可以在虚拟设备上演练播放和暂停。
+3. 想以后接着改，点「保存全部节奏」。只想把当前效果放进应用，点「导出 Android 参数」。
 
-用 **Ctrl/⌘ + O** 打开 v1 JSON（最多 128 KiB、1–20 个模式）。每个模式可编辑 1–64 步，切换时保留修改。Ctrl/⌘ + S 保存整库和偏好，Android 导出只包含当前模式。导出 Android 参数后仍请保留模式库文件，便于继续编辑。
+[![Haptic Bridge 的节奏编排与波形预览](docs/preview/online.png)](https://chumaniac.github.io/haptic-bridge-app/)
 
-点击「保存全部节奏」可下载能重新打开的文件。展开「查看 Android 开发参数」可查看每步时长、强度和导出步数。
+<details><summary>文件限制与快捷键</summary>
 
-[![Haptic Bridge 的模式参数与波形预览](docs/preview/online.png)](https://chumaniac.github.io/haptic-bridge-app/)
+用 Ctrl/⌘ + O 打开节奏文件（v1 JSON，最多 128 KiB、1–20 个节奏，每个 1–64 步）。按 Ctrl/⌘ + Enter 预览，Ctrl/⌘ + S 保存全部节奏和偏好，Ctrl/⌘ + Shift + S 导出当前节奏的 Android 参数。
+
+</details>
 
 ## 可以做什么
 
