@@ -200,7 +200,14 @@ export async function createStudio(options: { file: string; webRoot?: URL; sessi
             }
             default: throw new AppError('NOT_FOUND', '本地工作台没有此功能。', 404);
           }
-          json(res, { state: core.snapshot(session.id), library: store.snapshot() }); return;
+          // Only clients holding this exact revision opt out of the full snapshot.
+          const state = core.snapshot(session.id);
+          if (req.headers['x-studio-revision'] === String(store.revision)) {
+            json(res, { state, revision: store.revision });
+          } else {
+            json(res, { state, library: store.snapshot() });
+          }
+          return;
         } finally { pending--; }
       }
       throw new AppError('NOT_FOUND', '本地工作台没有此功能。', 404);

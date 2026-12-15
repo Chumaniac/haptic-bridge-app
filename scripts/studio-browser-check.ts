@@ -72,7 +72,22 @@ try {
   await page.getByText('只读状态，获取控制权后开始', { exact: true }).waitFor();
   assert.ok(state().devices.every(item => !item.connected && !item.armed && item.values.every(value => value === 0)));
   scenarios.push('startup-no-connect-no-output');
+  // Hold a read-only snapshot until after this tab has acquired control.
+  let pollHeld = false; let releasePoll!: () => void;
+  const pollGate = new Promise<void>(resolve => { releasePoll = resolve; });
+  await page.route('**/api/state', async route => {
+    const response = await route.fetch();
+    pollHeld = true; await pollGate;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  await until(() => pollHeld, 'state poll before claim');
   await page.getByRole('button', { name: '获取本地控制权', exact: true }).click();
+  await page.waitForSelector('#release:enabled');
+  const delivered = page.waitForResponse(response => response.url().endsWith('/api/state'));
+  releasePoll(); await (await delivered).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.locator('#release').isEnabled(), true, 'late state poll must not undo a successful claim');
+  scenarios.push('late-poll-after-claim');
   await single.getByRole('button', { name: '连接虚拟设备', exact: true }).click();
   assert.equal(await single.getByRole('slider').isDisabled(), true);
   await single.getByRole('button', { name: '启用控制', exact: true }).click();

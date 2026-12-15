@@ -124,3 +124,25 @@ test('oversized imports and unknown device capabilities fail without changing sa
     assert.equal(f.app.store.snapshot().revision, 0); assert.ok(f.app.core.snapshot('observer').devices.every(device => !device.connected));
   } finally { await f.close(); }
 });
+
+test('unchanged library can be omitted, but stale and legacy clients receive the full revision', async () => {
+  const f = await fixture();
+  try {
+    const a = await f.client();
+    const send = async (revision: string) => {
+      const response = await fetch(f.url + '/api/heartbeat', {
+        method: 'POST', headers: { ...a.headers, 'x-studio-revision': revision }, body: '{}',
+      });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    assert.equal((await (await a.post('/api/control', { action: 'claim' })).json()).library.revision, 0);
+    const current = await send('0');
+    assert.ok(current.state.control.mine);
+    assert.equal(current.library, undefined);
+    assert.equal(current.revision, 0);
+    await a.post('/api/preferences', { revision: 0, preferences: { defaultIntensity: 33, defaultDurationMs: 700 } });
+    assert.equal((await send('0')).library.revision, 1);
+    assert.equal((await send('1')).library, undefined);
+  } finally { await f.close(); }
+});

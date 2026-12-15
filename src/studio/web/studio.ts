@@ -16,6 +16,7 @@ class RequestError extends Error { code: string; constructor(code: string, messa
 let session = ''; let csrf = ''; let state: StudioState | null = null; let library: Persisted | null = null;
 let draft: PatternDraft = { name: '新模式', cycles: 1, steps: [{ value: 20, durationMs: 1000 }] };
 let draftRevision = 0; let preferencesRevision = 0; let dirty = false; let preferencesDirty = false;
+let stateVersion = 0;
 let online = false; let busy = false; let generation = 0; let lastHeartbeat = 0; let lastEvent = -1;
 let pollTimer: ReturnType<typeof setTimeout> | undefined; let outputTimer: ReturnType<typeof setTimeout> | undefined;
 let outputRunning = false; let destroying = false; let hiddenReleased = false;
@@ -34,13 +35,21 @@ function headers(json = false): Record<string, string> {
   return { 'x-studio-session': session, ...(json ? { 'content-type': 'application/json', 'x-csrf-token': csrf } : {}) };
 }
 async function request(path: string, data?: unknown, apply = true): Promise<ResponseData> {
-  const expected = generation;
-  const response = await fetch(path, { ...(data === undefined ? {} : { method: 'POST', body: JSON.stringify(data) }), headers: headers(data !== undefined), cache: 'no-store', signal: AbortSignal.timeout(5000) });
+  const expected = generation, version = stateVersion, owner = session;
+  const background = path === '/api/state' || path === '/api/heartbeat';
+  const requestHeaders = headers(data !== undefined);
+  if (data !== undefined && library) requestHeaders['x-studio-revision'] = String(library.revision);
+  const response = await fetch(path, { ...(data === undefined ? {} : { method: 'POST', body: JSON.stringify(data) }), headers: requestHeaders, cache: 'no-store', signal: AbortSignal.timeout(5000) });
   const result = await response.json() as ResponseData;
+  if (owner !== session) throw new RequestError('STALE', '已切换连接，请核对当前资料。');
+  // Polls and heartbeats can finish after a foreground action changed control.
+  if (background && result.error?.code !== 'SESSION' && (version !== stateVersion || expected !== generation)) return {};
   if (!response.ok) {
     if (result.error?.code === 'SESSION') { online = false; state = null; clearOutputs(); renderState(); }
     throw new RequestError(result.error?.code ?? 'REQUEST', result.error?.message ?? '本地服务没有完成操作。');
   }
+  if (expected !== generation) delete result.state;
+  if (!background && result.state) stateVersion++;
   if (expected === generation && apply) {
     if (result.state) state = result.state;
     if (result.library) acceptLibrary(result.library);
@@ -381,18 +390,28 @@ function bootstrap(): Promise<void> {
   return bootstrapPending;
 }
 button('reconnect').addEventListener('click', () => void bootstrap());
+let polling = false;
 async function poll(): Promise<void> {
-  if (destroying) return;
+  if (destroying || polling) return;
+  polling = true;
+  const owner = session;
   try {
     if (online && !document.hidden) {
       const result = await request('/api/state');
-      if (result.revision !== library?.revision) { const next = await request('/api/library', undefined, false) as unknown as Persisted; acceptLibrary(next); }
+      if (owner !== session || destroying || document.hidden) return;
+      if (result.state && result.revision !== library?.revision) {
+        const next = await request('/api/library', undefined, false) as unknown as Persisted;
+        if (owner !== session || destroying || document.hidden) return;
+        acceptLibrary(next);
+      }
+      // Even when a recent action superseded the read, keep the active lease alive.
       if (state?.control.mine && Date.now() - lastHeartbeat >= 2000) { await request('/api/heartbeat', {}); lastHeartbeat = Date.now(); }
     }
   } catch (error) {
+    if (owner !== session || destroying || document.hidden) return;
     if (error instanceof RequestError && error.code === 'RATE_LIMIT') fail(error);
     else { online = false; state = null; clearOutputs(); renderState(); fail(error instanceof RequestError ? error : new Error('与本地服务的连接已中断，控制已禁用。请重新连接。')); }
-  } finally { if (!destroying) pollTimer = setTimeout(() => void poll(), 500); }
+  } finally { polling = false; if (!destroying) pollTimer = setTimeout(() => void poll(), 500); }
 }
 function releaseWhenHidden(end = false): void {
   if (!session || !online || (hiddenReleased && !end)) return;
