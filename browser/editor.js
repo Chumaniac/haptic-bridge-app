@@ -1,6 +1,8 @@
-import { preset, maxDuration } from './preset.js';
+import { preset, maxDuration, maxFileBytes } from './preset.js';
 
 import { androidWaveform, validatedPeriod, amplitude } from './android-waveform.js';
+
+import { readSinglePattern } from './single-pattern.js';
 
 const showPageError = () => { document.querySelector('#page-error').hidden = false; };
 window.addEventListener('error', showPageError);
@@ -21,16 +23,57 @@ function field(parent, text, value, min, max) {
   label.append(input); parent.append(label);
   return input;
 }
-const steps = preset.steps.map((step,index) => {
+const addStep = document.querySelector('#insert-step');
+const steps = [];
+function addRow(step) {
   const row = document.createElement('fieldset');
   const title = document.createElement('legend');
-  title.textContent = '步骤 ' + (index+1); row.append(title); list.append(row);
-  return { level: field(row,'强度（%）',step.value,0,100),
-    time: field(row,'时长（ms）',step.durationMs,100,30000) };
-});
+  row.append(title);
+  const level = field(row,'强度（%）',step.value,0,100);
+  const time = field(row,'时长（ms）',step.durationMs,100,30000);
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = '−';
+  remove.addEventListener('click', () => {
+    const index = steps.findIndex(s => s.row === row);
+    if (index < 0 || steps.length === 1) return;
+    steps.splice(index,1);
+    row.remove();
+    updateRows();
+    editorDirty = true;
+    clear();
+    steps[Math.min(index,steps.length-1)].level.focus();
+  });
+  row.append(remove);
+  list.append(row);
+  steps.push({row,title,level,time,remove});
+}
+function updateRows() {
+  steps.forEach(({title,remove},index) => {
+    title.textContent = '步骤 ' + (index + 1);
+    remove.setAttribute('aria-label','移除步骤 ' + (index + 1));
+    remove.disabled = steps.length === 1;
+  });
+  addStep.disabled = steps.length >= 64;
+  document.querySelector('#step-count').textContent = steps.length + ' / 64 步';
+}
+preset.steps.forEach(addRow);
+updateRows();
 const form = document.querySelector('form');
 const cyclesInput = document.querySelector('#cycles');
 let editorDirty=false;
+let patternId;
+let preferences = {defaultIntensity:20,defaultDurationMs:1000};
+const patternName = document.querySelector('#pattern-name');
+const status = document.querySelector('#file-status');
+addStep.addEventListener('click', () => {
+  if (steps.length >= 64) return;
+  addRow({value:preferences.defaultIntensity,durationMs:preferences.defaultDurationMs});
+  updateRows();
+  editorDirty = true;
+  clear();
+  steps.at(-1).level.focus();
+});
 const libraryButton = document.querySelector('#export-library');
 function clear() {
   trace.removeAttribute('d');
@@ -53,7 +96,7 @@ function download(value, filename) {
     link.href = url;
     link.download = filename;
     link.click();
-    editorDirty = false;
+    if (filename === 'haptic-studio-library.json') editorDirty = false;
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -99,17 +142,21 @@ exportButton.addEventListener('click', () => {
   } catch (error) { output.textContent=error.message; }
 });
 form.addEventListener('input',()=>{editorDirty=true;clear();});
-form.addEventListener('submit',event=>{event.preventDefault();preview()});
+form.addEventListener('submit',event=>{
+  event.preventDefault();
+  preview();
+  output.scrollIntoView({block:'nearest'});
+});
 preview();
 
 libraryButton.addEventListener('click', () => {
   if (!form.reportValidity()) return;
   try {
-    const name=document.querySelector('#pattern-name').value.trim();
+    const name=patternName.value.trim();
     if (!name || /[\u0000-\u001f\u007f]/u.test(name)) throw Error('请填写有效的模式名称。');
     const {draft, cycles} = readDraft();
     validatedPeriod(draft, cycles);
-    const library={version:1,preferences:{defaultIntensity:20,defaultDurationMs:1000},patterns:[{id:newId(),name,cycles,steps:draft}]};
+    const library={version:1,preferences,patterns:[{id:patternId ??= newId(),name,cycles,steps:draft}]};
     download(library, 'haptic-studio-library.json');
   } catch (error) { output.textContent=error.message; }
 });
@@ -122,10 +169,52 @@ const examples={
 const templateChoice=document.querySelector('#template-choice');
 function describeTemplate(){const e=examples[templateChoice.value];if(!e)return;document.querySelector('#template-detail').textContent=`${e.name} · 最高 ${Math.max(...e.values)}% · 一次循环 ${e.durations.reduce((n,v)=>n+v,0)} ms`;}
 templateChoice.addEventListener('change',describeTemplate);
+function replacePattern(pattern, imported) {
+  if (editorDirty && !window.confirm('将替换尚未导出的参数，继续吗？')) {
+    status.textContent = '已取消，当前参数已保留。';
+    return;
+  }
+  patternId = pattern.id;
+  preferences = pattern.preferences ?? {defaultIntensity:20,defaultDurationMs:1000};
+  patternName.value = pattern.name;
+  cyclesInput.value = pattern.cycles;
+  list.replaceChildren();
+  steps.length = 0;
+  pattern.steps.forEach(addRow);
+  updateRows();
+  editorDirty = !imported;
+  preview();
+  status.textContent = '已载入「' + pattern.name + '」 · ' + steps.length + ' 步';
+  steps[0].level.focus();
+}
 document.querySelector('#template-load').addEventListener('click',()=>{
- const e=examples[templateChoice.value];if(!e)return;
- if(editorDirty&&!window.confirm('载入样例会替换当前的四步参数，继续吗？'))return;
- steps.forEach((s,i)=>{s.level.value=String(e.values[i]);s.time.value=String(e.durations[i]);});cyclesInput.value='1';document.querySelector('#pattern-name').value=e.name;editorDirty=true;clear();preview();document.querySelector('#steps input').focus();document.querySelector('#steps').scrollIntoView({block:'center'});
+  const example=examples[templateChoice.value];
+  if (!example) return;
+  replacePattern({
+    name:example.name, cycles:1,
+    steps:example.values.map((value,i)=>({value,durationMs:example.durations[i]}))
+  }, false);
+});
+const picker = document.querySelector('#open-file');
+const openButton = document.querySelector('#open-library');
+openButton.addEventListener('click',()=>picker.click());
+picker.addEventListener('change',async()=>{
+  const file = picker.files[0];
+  picker.value = '';
+  if (!file || openButton.disabled) return;
+  openButton.disabled = true;
+  status.textContent = '正在读取模式库…';
+  try {
+    if (file.size > maxFileBytes) throw Error('文件超过 128 KiB，请选择单个模式。');
+    const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    replacePattern(readSinglePattern(text),true);
+  } catch (error) {
+    const message = error instanceof SyntaxError || error instanceof TypeError
+      ? '请选择有效的 UTF-8 JSON 模式库。' : error.message;
+    status.textContent = message + ' 当前参数已保留。';
+  } finally {
+    openButton.disabled = false;
+  }
 });
 window.addEventListener('beforeunload',event=>{if(editorDirty){event.preventDefault();event.returnValue='';}});
 describeTemplate();
@@ -141,9 +230,10 @@ function newId() {
 
 // Ctrl/⌘ + Enter previews, Ctrl/⌘ + S exports the library file, with Shift the Android parameters.
 window.addEventListener('keydown', event => {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if (event.isComposing || event.repeat || !(event.ctrlKey || event.metaKey) || event.altKey) return;
   const key = event.key.toLowerCase();
   if (key === 'enter' && !event.shiftKey) { event.preventDefault(); preview(); }
+  else if (key === 'o' && !event.shiftKey) { event.preventDefault(); openButton.click(); }
   else if (key === 's') { event.preventDefault(); (event.shiftKey ? exportButton : libraryButton).click(); }
 });
 
