@@ -23,6 +23,24 @@ function field(parent, text, value, min, max) {
 }
 const addStep = document.querySelector('#insert-step');
 const steps = [];
+const segment = document.querySelector('#segment');
+const segmentInfo = document.querySelector('#segment-info');
+const axis = document.querySelector('.axis');
+
+// Geometry is calculated once per valid shape, shared by the trace and the focused field.
+function highlightStep(target) {
+  const index = shapeChanged ? -1 : steps.findIndex(step => step.row.contains(target));
+  const active = steps[index];
+  segment.setAttribute('x', active?.start ?? 0);
+  segment.setAttribute('width', active?.width ?? 0);
+  segmentInfo.textContent = active
+    ? `步骤 ${index+1} · ${active.level.value}% · ${active.time.value} 毫秒`
+    : '强度 0–100%';
+}
+list.addEventListener('focusin', event => highlightStep(event.target));
+list.addEventListener('focusout', event => {
+  if (!list.contains(event.relatedTarget)) highlightStep(null);
+});
 function addRow(step) {
   const row = document.createElement('fieldset');
   const title = document.createElement('legend');
@@ -80,6 +98,8 @@ const libraryButton = document.querySelector('#export-library');
 function clear(changed = true) {
   shapeChanged ||= changed;
   trace.style.visibility = 'hidden';
+  axis.hidden = true;
+  highlightStep(null);
   document.querySelector('#trace-fill').removeAttribute('d');
   androidPreview.hidden = true;
   exportButton.disabled = !form.checkValidity() || steps.reduce((sum,s)=>sum+s.time.valueAsNumber,0) * cyclesInput.valueAsNumber > maxDuration;
@@ -120,6 +140,8 @@ function preview(validForm = false) {
     let elapsed=0;
     const points = ['M0 120'];
     androidRows.replaceChildren(...draft.map(({value,durationMs},index)=>{
+      steps[index].start = 600*elapsed/period;
+      steps[index].width = 600*durationMs/period;
       elapsed += durationMs;
       points.push('V'+(120-value),'H'+(600*elapsed/period).toFixed(2));
       const row = document.createElement('tr');
@@ -129,9 +151,13 @@ function preview(validForm = false) {
     const line=points.join(' ');
     trace.setAttribute('d',line);
     document.querySelector('#trace-fill').setAttribute('d',line+'V120H0Z');
+    document.querySelector('#midpoint').textContent = period/2000+' 秒';
+    document.querySelector('#endpoint').textContent = period/1000+' 秒';
     shapeChanged = false;
   }
   trace.style.visibility = '';
+  axis.hidden = false;
+  highlightStep(document.activeElement);
   output.textContent = `每轮 ${period/1000} 秒 × ${cycles} 轮 · 共 ${total/1000} 秒`;
   androidSummary.textContent = `导出共 ${draft.length * cycles} 步。下表显示一轮，强度 0 表示停顿。`;
   exportButton.disabled = libraryButton.disabled = false;
