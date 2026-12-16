@@ -53,6 +53,7 @@ function addRow(step) {
   remove.addEventListener('click', () => {
     const index = steps.findIndex(s => s.row === row);
     if (index < 0 || steps.length === 1) return;
+    recordEdit();
     steps.splice(index,1);
     row.remove();
     updateRows();
@@ -86,8 +87,51 @@ let preferences = {defaultIntensity:20,defaultDurationMs:1000};
 const patternName = document.querySelector('#pattern-name');
 patternName.value = preset.name;
 const status = document.querySelector('#file-status');
+// Keep only plain values, including incomplete number fields. No DOM nodes or device commands.
+const undoButton = document.querySelector('#undo-edit');
+const redoButton = document.querySelector('#redo-edit');
+const undo = [], redo = [];
+let beforeFocus = null;
+function snapshot() {
+  return {name:patternName.value, cycles:cyclesInput.value,
+    steps:steps.map(({level,time})=>({value:level.value,durationMs:time.value}))};
+}
+function updateHistory() {
+  undoButton.disabled = !undo.length;
+  redoButton.disabled = !redo.length;
+}
+function recordEdit(previous = snapshot()) {
+  undo.push(previous);
+  if (undo.length > 40) undo.shift();
+  redo.length = 0;
+  updateHistory();
+}
+// One undo record per field visit, including spinner buttons and paste.
+form.addEventListener('focusin', event => {
+  beforeFocus = event.target instanceof HTMLInputElement ? snapshot() : null;
+});
+form.addEventListener('focusout', () => { beforeFocus = null; });
+function restore(from, to) {
+  if (!from.length) return;
+  to.push(snapshot());
+  const saved = from.pop();
+  patternName.value = saved.name;
+  cyclesInput.value = saved.cycles;
+  steps.length = 0;
+  list.replaceChildren();
+  saved.steps.forEach(addRow);
+  editorDirty = true;
+  beforeFocus = null;
+  updateRows();
+  updateHistory();
+  refresh(true);
+  status.textContent = from === undo ? '已撤销上一步' : '已重做上一步';
+}
+undoButton.onclick = () => restore(undo, redo);
+redoButton.onclick = () => restore(redo, undo);
 addStep.addEventListener('click', () => {
   if (steps.length >= 64) return;
+  recordEdit();
   addRow({value:preferences.defaultIntensity,durationMs:preferences.defaultDurationMs});
   updateRows();
   editorDirty = true;
@@ -180,6 +224,10 @@ exportButton.addEventListener('click', () => {
   } catch (error) { output.textContent=error.message; }
 });
 form.addEventListener('input', event => {
+  if (beforeFocus) {
+    recordEdit(beforeFocus);
+    beforeFocus = null;
+  }
   editorDirty = true;
   refresh(list.contains(event.target));
 });
@@ -235,6 +283,9 @@ function replacePattern(library) {
   showPattern(patterns[0]);
 }
 function showPattern(pattern) {
+  undo.length = redo.length = 0;
+  beforeFocus = null;
+  updateHistory();
   shapeChanged = true;
   patternName.value = pattern.name;
   cyclesInput.value = pattern.cycles;
@@ -292,7 +343,10 @@ function newId() {
 window.addEventListener('keydown', event => {
   if (event.isComposing || event.repeat || !(event.ctrlKey || event.metaKey) || event.altKey) return;
   const key = event.key.toLowerCase();
-  if (key === 'enter' && !event.shiftKey) { event.preventDefault(); preview(); }
+  if (key === 'z' && !event.target.closest?.('input,textarea,[contenteditable]')) {
+    event.preventDefault();
+    (event.shiftKey ? redoButton : undoButton).click();
+  } else if (key === 'enter' && !event.shiftKey) { event.preventDefault(); preview(); }
   else if (key === 'o' && !event.shiftKey) { event.preventDefault(); openButton.click(); }
   else if (key === 's') { event.preventDefault(); (event.shiftKey ? exportButton : libraryButton).click(); }
 });

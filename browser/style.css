@@ -141,3 +141,7 @@ fieldset button{border-radius:50%;width:40px;height:40px}
   fieldset button{width:48px}
   #scope{margin:8px 0 0;min-height:80px}
 }
+.edit-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.edit-actions button{padding:8px 12px;min-height:40px}
+.edit-actions button:disabled{opacity:.5;cursor:default}
+@media(max-width:540px){.edit-actions{width:100%;display:grid;grid-template-columns:1fr 1fr 1.6fr}}
