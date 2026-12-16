@@ -23,6 +23,7 @@ function field(parent, text, value, min, max) {
 }
 const addStep = document.querySelector('#insert-step');
 const steps = [];
+const jumpSteps = document.querySelector('#jump-steps');
 const segment = document.querySelector('#segment');
 const segmentInfo = document.querySelector('#segment-info');
 const axis = document.querySelector('.axis');
@@ -31,6 +32,8 @@ const axis = document.querySelector('.axis');
 function highlightStep(target) {
   const index = shapeChanged ? -1 : steps.findIndex(step => step.row.contains(target));
   const active = steps[index];
+  jumpSteps.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  active?.jump.setAttribute('aria-current','step');
   segment.setAttribute('x', active?.start ?? 0);
   segment.setAttribute('width', active?.width ?? 0);
   segmentInfo.textContent = active
@@ -63,9 +66,16 @@ function addRow(step) {
   });
   row.append(remove);
   list.append(row);
-  steps.push({row,title,level,time,remove});
+  const jump = document.createElement('button');
+  jump.type = 'button';
+  jump.addEventListener('click', () => {
+    level.focus();
+    level.select();
+  });
+  steps.push({row,title,level,time,remove,jump});
 }
 function updateRows() {
+  jumpSteps.replaceChildren(...steps.map(step => step.jump));
   steps.forEach(({title,remove},index) => {
     title.textContent = '步骤 ' + (index + 1);
     remove.setAttribute('aria-label','移除步骤 ' + (index + 1));
@@ -145,6 +155,7 @@ function refresh(changed) {
   else clear('请检查强度、时长、轮数和名称。');
 }
 function clear(message) {
+  jumpSteps.hidden = true;
   shapeChanged = true;
   document.querySelector('#trace-fill').removeAttribute('d');
   trace.style.visibility = 'hidden';
@@ -189,6 +200,12 @@ function preview(validForm = false) {
     // Share rows across edits so typing in one field keeps the other cells intact.
     while (androidRows.rows.length > draft.length) androidRows.deleteRow(-1);
     draft.forEach(({value,durationMs},index)=>{
+      const jump = steps[index].jump;
+      const label = '步骤 '+(index+1)+'，强度 '+value+'%，'+durationMs+' 毫秒';
+      if (jump.getAttribute('aria-label') !== label) {
+        jump.setAttribute('aria-label',label);
+        jump.textContent = String(index+1).padStart(2,'0')+' · '+value+'%';
+      }
       steps[index].start = 600*elapsed/period;
       steps[index].width = 600*durationMs/period;
       elapsed += durationMs;
@@ -207,6 +224,7 @@ function preview(validForm = false) {
     document.querySelector('#endpoint').textContent = period/1000+' 秒';
     shapeChanged = false;
   }
+  jumpSteps.hidden = false;
   trace.style.visibility = '';
   axis.hidden = false;
   highlightStep(document.activeElement);
