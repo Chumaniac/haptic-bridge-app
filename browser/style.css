@@ -22,6 +22,12 @@ header a:hover{color:var(--ink)}
 
 .page-heading,.step-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
 .page-heading{margin:16px 0 24px}
+.page-heading>div{flex:1;min-width:0}
+.page-heading img{filter:drop-shadow(0 6px 6px color-mix(in srgb,black 14%,transparent))}
+#wave-form .heading{border:0;margin-bottom:8px}
+#wave-form{border:0;box-shadow:var(--shadow)}
+@media(max-width:800px){.page-heading img{width:68px;height:auto}.page-heading #open-library{grid-area:1/3}.page-heading .pattern-label{grid-column:1/-1}}
+@media(max-width:374px){.page-heading img{display:none}.page-heading #open-library{grid-column:2}}
 .step-tools{margin:16px 0 8px;font:13px var(--mono);color:var(--muted)}
 #insert-step{font:13px var(--font)}
 #file-status{overflow-wrap:anywhere;color:var(--muted);font-size:13px}
@@ -115,6 +121,12 @@ fieldset:focus-within{border-color:var(--accent)}
   .scope-panel{padding:16px}
   #scope{min-height:96px;margin:16px 0 0}
   .page-heading{margin:16px 0 24px}
+.page-heading>div{flex:1;min-width:0}
+.page-heading img{filter:drop-shadow(0 6px 6px color-mix(in srgb,black 14%,transparent))}
+#wave-form .heading{border:0;margin-bottom:8px}
+#wave-form{border:0;box-shadow:var(--shadow)}
+@media(max-width:800px){.page-heading img{width:68px;height:auto}.page-heading #open-library{grid-area:1/3}.page-heading .pattern-label{grid-column:1/-1}}
+@media(max-width:374px){.page-heading img{display:none}.page-heading #open-library{grid-column:2}}
   h1{font-size:27px}
   .page-heading p{font-size:13px}
   form{padding:16px}
@@ -125,7 +137,8 @@ fieldset:focus-within{border-color:var(--accent)}
 @media print{.theme-toggle,.wave-actions,.pattern-guide{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 
-#trace-fill{fill:var(--scope-trace);opacity:.14}
+#strength stop{stop-color:var(--scope-trace)}
+#trace-fill{fill:url(#strength);opacity:.48}
 .scope-heading span,output,.step-tools,legend{font-family:var(--font);font-variant-numeric:tabular-nums}
 .scope-heading span{font-size:12px}
 .scope-heading{flex-wrap:wrap}
@@ -154,15 +167,15 @@ fieldset button{border-radius:50%;width:40px;height:40px}
 }
 #jump-steps button:is(:hover,[aria-current]){border-color:var(--scope-trace);color:var(--scope-trace)}
 .scope-heading h2{display:flex;align-items:center;gap:10px}
-.scope-heading h2::before{content:"";width:4px;height:20px;background:var(--scope-trace);border-radius:4px}
+.scope-heading h2::before{content:"";width:8px;height:8px;background:var(--scope-trace);border-radius:4px}
 #scope{margin:12px 0 0;min-height:96px}
-.grid{stroke-dasharray:2 3}
+
 #trace{stroke-width:3;stroke-linejoin:round}
 .axis{padding-bottom:12px}
 .scope-panel output{font:500 15px var(--mono);color:var(--scope-ink)}
 .monitor .pattern-guide{margin:16px 0 0;border-radius:12px}
 .monitor .pattern-guide summary{padding:13px 0}
-#steps fieldset{border-radius:10px;padding-block:10px;background:var(--surface-2)}
+#steps fieldset{border:1px solid transparent;border-radius:12px;padding-block:12px;background:var(--surface-2)}
 #steps fieldset input{background:var(--surface);border-color:var(--control-line);border-radius:8px;font-family:var(--mono)}
 #steps legend{color:var(--accent)}
 .heading,.pattern-label{margin-bottom:16px}
@@ -180,6 +193,7 @@ fieldset button{border-radius:50%;width:40px;height:40px}
   .page-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:0 0 16px;gap:8px}
   .page-heading>div{display:contents}
   .page-heading p{grid-column:1/-1;grid-row:2}
+  @media(min-width:375px){.page-heading{grid-template-columns:auto minmax(0,1fr) auto}}
   .page-heading h1{margin:0;font-size:21px}
   button#open-library{padding:8px;font-size:12px}
   .monitor .pattern-guide{margin:0}
@@ -205,7 +219,7 @@ fieldset button{border-radius:50%;width:40px;height:40px}
 #scope { height:clamp(128px,15vw,204px); cursor:crosshair; margin:8px 0 0 }
 #scope path { vector-effect:non-scaling-stroke }
 #scope .grid { stroke:var(--scope-grid); stroke-width:1; opacity:.62 }
-#dividers { stroke:var(--scope-muted); stroke-width:1; stroke-dasharray:3 5; opacity:.8 }
+#dividers { stroke:var(--scope-muted); stroke-width:1; opacity:.32 }
 #scope #trace { stroke:var(--scope-trace); stroke-width:2.5; stroke-linejoin:round }
 .scope-heading span, .axis, #jump-steps button { font-family:var(--mono); font-variant-numeric:tabular-nums }
 .monitor .scope-panel output { font-size:14px; line-height:1.8; color:var(--scope-ink) }
