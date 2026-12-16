@@ -41,10 +41,27 @@ function fields(value: object, count: number) {
   return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === count;
 }
 
+export const patternLimit = 20;
+
+export function copyName(name: string, patterns: Library['patterns']): string {
+  const taken = new Set(patterns.map(pattern => pattern.name.trim()));
+  for (let index = 1; ; index++) {
+    const suffix = index === 1 ? ' 副本' : ' 副本 ' + index;
+    // The schema counts UTF-16 units. Keep the suffix and whole code points.
+    let base = '';
+    for (const char of name.trim() || '新节奏') {
+      if (base.length + char.length + suffix.length > 48) break;
+      base += char;
+    }
+    const label = base.trimEnd() + suffix;
+    if (!taken.has(label)) return label;
+  }
+}
+
 export function readLibrary(text: string): Library {
   const data: Library = JSON.parse(text);
   if (!fields(data,3) || data.version !== 1 || !Array.isArray(data.patterns) ||
-      !data.patterns.length || data.patterns.length > 20 || !fields(data.preferences,2)) {
+      !data.patterns.length || data.patterns.length > patternLimit || !fields(data.preferences,2)) {
     throw Error('请选择包含 1–20 个模式的 v1 模式库。');
   }
   const {defaultIntensity,defaultDurationMs} = data.preferences;

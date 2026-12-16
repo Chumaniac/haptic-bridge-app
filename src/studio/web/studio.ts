@@ -1,4 +1,4 @@
-import { androidWaveform } from './android-waveform.ts';
+import { androidWaveform, copyName } from './android-waveform.ts';
 import type { StudioState } from '../core.ts';
 import type { Persisted, PatternDraft, Library, Pattern } from '../schema.ts';
 
@@ -316,7 +316,7 @@ button('add-step').addEventListener('click', () => {
   if (busy || draft.steps.length >= 64) return; draft = readDraft(); const preferences = library?.data.preferences ?? { defaultIntensity: 20, defaultDurationMs: 1000 };
   draft.steps.push({ value: preferences.defaultIntensity, durationMs: preferences.defaultDurationMs }); dirty = true; renderEditor();
 });
-button('duplicate-pattern').addEventListener('click', () => { if (busy) return; draft = readDraft(); delete draft.id; draft.name = `${draft.name} 副本`.slice(0, 48); draftRevision = library?.revision ?? 0; dirty = true; renderEditor(); notify('已创建副本草稿，点击保存模式后写入本地。'); });
+button('duplicate-pattern').addEventListener('click', () => { if (busy) return; draft = readDraft(); delete draft.id; draft.name = copyName(draft.name, library?.data.patterns ?? []); draftRevision = library?.revision ?? 0; dirty = true; renderEditor(); notify('已创建副本草稿，点击保存模式后写入本地。'); });
 el<HTMLFormElement>('pattern-form').addEventListener('submit', event => {
   event.preventDefault(); if (!el<HTMLFormElement>('pattern-form').reportValidity()) return;
   void action(async () => {

@@ -243,3 +243,9 @@ fieldset button{border-radius:50%;width:40px;height:40px}
   #steps fieldset { padding:8px 12px 12px }
   #steps input { font-size:16px }
 }
+
+.pattern-actions { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:8px; margin-bottom:16px }
+.pattern-actions button { padding:8px 4px; min-height:44px; justify-content:center; font-size:14px }
+.pattern-actions button:disabled { opacity:.5; cursor:default }
+#pattern-select { max-width:100%; text-overflow:ellipsis }
+@media print { .pattern-actions { display:none } }

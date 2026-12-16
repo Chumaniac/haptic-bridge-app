@@ -1,6 +1,6 @@
 import { preset, maxFileBytes } from './preset.js';
 
-import { androidWaveform, validatedPeriod, amplitude, readLibrary } from './android-waveform.js';
+import { androidWaveform, validatedPeriod, amplitude, readLibrary, copyName, patternLimit } from './android-waveform.js';
 
 const showPageError = () => { document.querySelector('#page-error').hidden = false; };
 window.addEventListener('error', showPageError);
@@ -282,6 +282,7 @@ exportButton.addEventListener('click', () => {
   } catch (error) { output.textContent=error.message; }
 });
 form.addEventListener('input', event => {
+  if (event.target === selector) return;
   if (beforeFocus) {
     recordEdit(beforeFocus);
     beforeFocus = null;
@@ -336,10 +337,49 @@ function replacePattern(library) {
   preferences = library.preferences;
   active = 0;
   editorDirty = false;
-  selector.replaceChildren(...patterns.map((pattern,i)=>new Option(label(pattern,i),pattern.id)));
-  selector.parentElement.hidden = patterns.length < 2;
-  showPattern(patterns[0]);
+  syncLibrary();
 }
+const newPattern = document.querySelector('#new-pattern');
+const copyPattern = document.querySelector('#copy-pattern');
+const removePattern = document.querySelector('#remove-pattern');
+function syncLibrary() {
+  selector.replaceChildren(...patterns.map((pattern,i)=>new Option(label(pattern,i),pattern.id)));
+  selector.selectedIndex = active;
+  selector.parentElement.hidden = patterns.length < 2;
+  newPattern.disabled = copyPattern.disabled = patterns.length >= patternLimit;
+  removePattern.disabled = patterns.length === 1;
+  document.querySelector('#library-hint').textContent = patterns.length >= patternLimit
+    ? '已有 20 条节奏。请先保存文件，再移除不需要的节奏。'
+    : '切换时保留修改，关闭前请保存全部节奏。';
+  showPattern(patterns[active]);
+}
+function appendPattern(duplicate) {
+  if (patterns.length >= patternLimit || !keepCurrent()) return;
+  const source = patterns[active];
+  patterns.push(duplicate ? {
+    ...source, id:newId(), name:copyName(source.name,patterns),
+    steps:source.steps.map(step=>({...step}))
+  } : {
+    id:newId(), name:'新节奏', cycles:1,
+    steps:[{value:preferences.defaultIntensity,durationMs:preferences.defaultDurationMs}]
+  });
+  active = patterns.length-1;
+  editorDirty = true;
+  syncLibrary();
+  patternName.focus();
+  patternName.select();
+  status.textContent = (duplicate ? '已复制当前节奏' : '已新建节奏')+'，请为它命名并保存全部节奏。';
+}
+newPattern.onclick = () => appendPattern(false);
+copyPattern.onclick = () => appendPattern(true);
+removePattern.onclick = () => {
+  if (patterns.length < 2 || !confirm('从当前列表移除「'+(patternName.value.trim()||patterns[active].name)+'」和它的修改？原文件不受影响。')) return;
+  patterns.splice(active,1);
+  active = Math.min(active,patterns.length-1);
+  editorDirty = true;
+  syncLibrary();
+  status.textContent = '已移除。当前为「'+patterns[active].name+'」，保存全部节奏后生效。';
+};
 function showPattern(pattern) {
   undo.length = redo.length = 0;
   beforeFocus = null;

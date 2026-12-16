@@ -10,8 +10,8 @@ test('Android export preserves pauses, finite cycles and amplitude endpoints', (
   assert.throws(()=>androidWaveform(Array(3).fill({value:100,durationMs:30000}),10));
 });
 
-import { readLibrary } from '../src/studio/web/android-waveform.ts';
-import { initialLibrary, librarySchema } from '../src/studio/schema.ts';
+import { readLibrary, copyName, patternLimit } from '../src/studio/web/android-waveform.ts';
+import { initialLibrary, librarySchema, limits } from '../src/studio/schema.ts';
 
 test('web library round trips every pattern, rejects malformed siblings and duplicate IDs', () => {
   const data = initialLibrary().data;
@@ -31,4 +31,17 @@ test('web library round trips every pattern, rejects malformed siblings and dupl
   data.preferences.defaultIntensity = 101;
   assert.throws(parse);
   assert.throws(()=>readLibrary('{'));
+});
+
+test('copy names remain distinct and valid when the original uses the full name limit', () => {
+  const data = initialLibrary().data;
+  const source = '响'.repeat(44) + '🎵🎵';
+  const first = copyName(source, data.patterns);
+  data.patterns[0]!.name = first;
+  const second = copyName(source, data.patterns);
+  assert.equal(first, '响'.repeat(44) + ' 副本');
+  assert.ok(second.endsWith(' 副本 2') && second.length <= 48);
+  assert.equal(patternLimit, limits.patterns);
+  data.patterns[1]!.name = second;
+  assert.deepEqual(readLibrary(JSON.stringify(data)), librarySchema.parse(data));
 });
