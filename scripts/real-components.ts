@@ -79,7 +79,8 @@ await runCase('official-python-sdk-native-rust-engine', async () => {
   const engine = await startEngine('python');
   try {
     const { stdout } = await exec(pythonPath, ['scripts/real_python_check.py', engine.endpoint, engine.serverName], { timeout: 15000, maxBuffer: 65536,
-      env: { PATH: '/usr/bin:/bin', LANG: 'en_US.UTF-8', PYTHONNOUSERSITE: '1' } });
+      // The isolated Python client must reach our loopback engine even with a system proxy.
+      env: { PATH: '/usr/bin:/bin', LANG: 'en_US.UTF-8', PYTHONNOUSERSITE: '1', NO_PROXY: '127.0.0.1' } });
     const result = JSON.parse(stdout); assert.equal(result.connected, true); assert.equal(result.disconnected, true); assert.equal(result.deviceCount, 0);
     return { ...result, enginePid: engine.pid, engineArgs: engine.args };
   } finally { await engine.stop(); }
