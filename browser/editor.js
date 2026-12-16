@@ -29,6 +29,18 @@ const segmentInfo = document.querySelector('#segment-info');
 const axis = document.querySelector('.axis');
 
 // Geometry is calculated once per valid shape, shared by the trace and the focused field.
+// Invert the SVG transform so a tap uses elapsed time, even after resizing.
+const scope = document.querySelector('#scope');
+const dividers = document.querySelector('#dividers');
+scope.addEventListener('click', event => {
+  if (shapeChanged || jumpSteps.hidden) return;
+  const matrix = scope.getScreenCTM();
+  if (!matrix) return;
+  const {x} = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+  const step = steps.findLast(item => item.start <= x);
+  step?.jump.click();
+});
+
 function highlightStep(target) {
   const index = shapeChanged ? -1 : steps.findIndex(step => step.row.contains(target));
   const active = steps[index];
@@ -155,6 +167,7 @@ function refresh(changed) {
   else clear('请检查强度、时长、轮数和名称。');
 }
 function clear(message) {
+  dividers.removeAttribute('d');
   jumpSteps.hidden = true;
   shapeChanged = true;
   document.querySelector('#trace-fill').removeAttribute('d');
@@ -217,6 +230,7 @@ function preview(validForm = false) {
         if (cell.textContent !== text) cell.textContent = text;
       });
     });
+    dividers.setAttribute('d',steps.slice(1).map(({start}) => 'M'+start+' 20V120').join(' '));
     const line=points.join(' ');
     trace.setAttribute('d',line);
     document.querySelector('#trace-fill').setAttribute('d',line+'V120H0Z');

@@ -199,3 +199,18 @@ fieldset button{border-radius:50%;width:40px;height:40px}
   #jump-steps:not([hidden]){display:grid;grid-template-columns:1fr 1fr;max-height:104px;overflow:auto}
   #jump-steps button{min-width:0;font-size:12px;padding:8px}
 }
+
+/* The time grid stays proportional to each step's duration. */
+.scope-panel { border:1px solid var(--scope-line); border-radius:16px }
+#scope { height:clamp(128px,15vw,204px); cursor:crosshair; margin:8px 0 0 }
+#scope path { vector-effect:non-scaling-stroke }
+#scope .grid { stroke:var(--scope-grid); stroke-width:1; opacity:.62 }
+#dividers { stroke:var(--scope-muted); stroke-width:1; stroke-dasharray:3 5; opacity:.8 }
+#scope #trace { stroke:var(--scope-trace); stroke-width:2.5; stroke-linejoin:round }
+.scope-heading span, .axis, #jump-steps button { font-family:var(--mono); font-variant-numeric:tabular-nums }
+.monitor .scope-panel output { font-size:14px; line-height:1.8; color:var(--scope-ink) }
+#jump-steps button { position:relative; border:1px solid var(--scope-grid); font-weight:500 }
+#jump-steps button[aria-current] { background:var(--scope-trace); color:var(--scope-bg) }
+#steps fieldset:focus-within { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 6%,var(--surface)) }
+#steps input { font-family:var(--mono); font-variant-numeric:tabular-nums }
+@media(max-width:800px){ #scope{height:106px} }
