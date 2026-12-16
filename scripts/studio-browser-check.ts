@@ -105,6 +105,8 @@ try {
   scenarios.push('multiple-devices-independent-channels');
 
   await page.locator('#pattern-name').fill(patternName);
+  assert.equal(await page.locator('#control-status').getAttribute('role'), 'status');
+  assert.match(await page.locator('#play-source').innerText(), /未保存/);
   await page.getByRole('spinbutton', { name: '第 1 步强度', exact: true }).fill('15');
   await page.getByRole('spinbutton', { name: '第 1 步时长（秒）', exact: true }).fill('1.5');
   await page.getByRole('button', { name: '添加步骤', exact: true }).click();

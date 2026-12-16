@@ -27,13 +27,13 @@
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
     <div id="error" class="error" role="alert" hidden></div>
     <section id="control-heading" tabindex="-1" class="control-bar" aria-label="控制会话">
-      <div><span class="eyebrow">控制会话</span><strong id="control-status">正在连接本地服务…</strong><span id="lease" class="muted"></span></div>
+      <div><span class="eyebrow">控制会话</span><strong id="control-status" role="status">正在连接本地服务…</strong><span id="lease" class="muted"></span></div>
       <div class="actions"><button id="reconnect" hidden>重新连接本地服务</button><button id="claim" class="primary" disabled>获取本地控制权</button><button id="release" disabled>释放控制权</button></div>
     </section>
 
     <div class="work-grid">
       <section id="editor" tabindex="-1" class="panel studio-editor" aria-labelledby="editor-heading">
-        <div class="section-heading"><div><p class="eyebrow">模式编辑</p><h2 id="editor-heading">模式编辑器</h2></div><span id="draft-state" class="badge">新模式</span></div><p class="hint">保存会保留上一有效修订。结果未确认时先核对，勿清空原文件。<a href="https://github.com/Chumaniac/haptic-bridge-app/blob/main/docs/studio-recovery.md" target="_blank" rel="noopener noreferrer">备份与恢复说明</a></p>
+        <div class="section-heading"><div><p class="eyebrow">模式编辑</p><h2 id="editor-heading">模式编辑器</h2></div><span id="draft-state" role="status" class="badge">新模式</span></div><p class="hint">保存会保留上一有效修订。结果未确认时先核对，勿清空原文件。<a href="https://github.com/Chumaniac/haptic-bridge-app/blob/main/docs/studio-recovery.md" target="_blank" rel="noopener noreferrer">备份与恢复说明</a></p>
         <div class="library-picker"><label for="patterns">已保存模式</label><select id="patterns"></select><button id="load-pattern">载入模式</button><button id="new-pattern">新建</button><button id="refresh-library">刷新资料</button></div>
         <form id="pattern-form">
 
@@ -49,7 +49,7 @@
       <aside class="side-stack">
         <section class="panel studio-play-panel" aria-labelledby="play-heading">
           <p class="eyebrow">模式播放</p><h2 id="play-heading" tabindex="-1">播放已保存模式</h2>
-          <p class="hint">保存编辑后，选择已连接并启用的虚拟通道。播放期间手动强度会锁定。</p>
+          <p id="play-source" role="status">播放使用已保存的模式。</p><p class="hint">选择已启用的虚拟通道。播放期间手动强度会锁定。</p>
           <label for="play-pattern">播放模式</label><select id="play-pattern"></select>
           <label for="play-target">虚拟设备与通道</label><select id="play-target"><option value="virtual-one:0">单通道设备 · 通道 1</option><option value="virtual-duo:0">双通道设备 · 通道 1</option><option value="virtual-duo:1">双通道设备 · 通道 2</option></select>
           <div class="play-status"><strong id="play-status">尚未播放</strong><span id="play-time" class="muted">等待开始</span><progress id="play-progress" max="100" value="0" aria-label="模式播放进度"></progress></div>

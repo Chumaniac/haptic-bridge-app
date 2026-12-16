@@ -171,6 +171,12 @@ function renderState(): void {
   el('pattern-form').inert = busy; el('preferences-form').inert = busy;
   for (const id of ['new-pattern','load-pattern','duplicate-pattern']) button(id).disabled = busy;
   button('add-step').disabled = busy || draft.steps.length >= 64;
+  const source = el('play-source');
+  const savedName = select('play-pattern').selectedOptions[0]?.textContent;
+  const targetName = playback?.name || savedName;
+  const sourceLabel = targetName ? (playback ? '正在使用' : '已选保存版本') + '「' + targetName + '」' : '请先保存一个模式';
+  updateText(source, dirty ? sourceLabel + '。未保存的修改不会参与播放。' : sourceLabel);
+  if (source.dataset.draft !== String(dirty)) source.dataset.draft = String(dirty);
   updateText(el('draft-state'), dirty ? '草稿 · 尚未保存' : draft.id ? '已载入保存模式' : '新模式');
   if (state && lastEvent !== (state.history.at(-1)?.number ?? 0)) {
     lastEvent = state.history.at(-1)?.number ?? 0;
