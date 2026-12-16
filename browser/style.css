@@ -228,3 +228,18 @@ fieldset button{border-radius:50%;width:40px;height:40px}
 #steps fieldset:focus-within { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 6%,var(--surface)) }
 #steps input { font-family:var(--mono); font-variant-numeric:tabular-nums }
 @media(max-width:800px){ #scope{height:106px} }
+
+#step-error { grid-column:1/-1; margin:4px 0 0; color:var(--accent); font:600 14px/1.6 var(--font) }
+#wave-form input[aria-invalid=true] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
+#jump-steps button,.edit-actions button { min-height:44px }
+#steps fieldset input { scroll-margin-block:96px }
+@media(max-width:800px){
+  .monitor .pattern-guide { order:2 }
+  .monitor .pattern-guide summary { min-height:44px }
+  #wave-form { display:flex; flex-direction:column; padding:16px; gap:12px }
+  #wave-form .heading { margin:0 }
+  #wave-form .pattern-label, #wave-form .step-hint { margin:0 }
+  #wave-form .step-tools { margin:0; gap:8px }
+  #steps fieldset { padding:8px 12px 12px }
+  #steps input { font-size:16px }
+}

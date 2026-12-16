@@ -161,10 +161,36 @@ addStep.addEventListener('click', () => {
   steps.at(-1).level.focus();
 });
 const libraryButton = document.querySelector('#export-library');
+const fieldError = document.createElement('p');
+fieldError.id = 'step-error';
+fieldError.setAttribute('role','alert');
+let invalidField;
+function explainField(field) {
+  if (invalidField && invalidField !== field) {
+    invalidField.removeAttribute('aria-invalid');
+    invalidField.removeAttribute('aria-describedby');
+  }
+  invalidField = field;
+  if (!field) {
+    fieldError.hidden = true;
+    return;
+  }
+  const index = steps.findIndex(step => step.level === field || step.time === field);
+  const title = index < 0 ? '总轮数' : '第 '+(index+1)+' 步的'+(steps[index].level === field ? '强度' : '时长（毫秒）');
+  const message = field === patternName ? '请填写节奏名称。' : title+'应为 '+field.min+' 至 '+field.max+' 的整数。';
+  const parent = field.closest('fieldset') || field.closest('label');
+  if (fieldError.parentElement !== parent) parent.append(fieldError);
+  field.setAttribute('aria-invalid','true');
+  field.setAttribute('aria-describedby','step-error');
+  fieldError.hidden = false;
+  if (fieldError.textContent !== message) fieldError.textContent = message;
+  clear(message);
+}
 function refresh(changed) {
   shapeChanged ||= changed;
-  if (form.checkValidity()) preview(true);
-  else clear('请检查强度、时长、轮数和名称。');
+  const invalid = form.querySelector('input:invalid');
+  explainField(invalid);
+  if (!invalid && form.checkValidity()) preview(true);
 }
 function clear(message) {
   dividers.removeAttribute('d');
@@ -323,6 +349,7 @@ function showPattern(pattern) {
   cyclesInput.value = pattern.cycles;
   list.replaceChildren();
   steps.length = 0;
+  explainField(null);
   pattern.steps.forEach(addRow);
   updateRows();
   preview();
