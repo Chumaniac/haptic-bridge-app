@@ -169,7 +169,7 @@ function renderState(): void {
   button('delete-pattern').disabled = !mine || busy || !draft.id || !!playback;
   for (const id of ['export-library', 'export-diagnostics', 'refresh-library']) button(id).disabled = !online || busy;
   el('pattern-form').inert = busy; el('preferences-form').inert = busy;
-  for (const id of ['new-pattern','load-pattern','duplicate-pattern']) button(id).disabled = busy;
+  for (const id of ['new-pattern','load-pattern','duplicate-pattern','preset-wave','preset-double','preset-pulse']) button(id).disabled = busy;
   button('add-step').disabled = busy || draft.steps.length >= 64;
   const source = el('play-source');
   const savedName = select('play-pattern').selectedOptions[0]?.textContent;
@@ -209,7 +209,22 @@ function updatePreview(changed: number | 'all' | 'metadata' = 'all'): void {
   input('pattern-cycles').setCustomValidity(Number.isFinite(total) && total <= 600000 ? '' : '总时长不能超过十分钟。');
   if (changed === 'metadata') return;
   function barFor(step: PatternDraft['steps'][number],index: number) {
-    const bar = text('span', ''); bar.style.setProperty('--strength', String(Math.min(100, Math.max(0, step.value || 0)))); bar.style.setProperty('--duration', String(step.durationMs || 100)); bar.title = `第 ${index + 1} 步：${step.value}% · ${step.durationMs / 1000} 秒`;
+    const bar = text('span', '');
+    bar.style.setProperty('--strength', String(Math.min(100, Math.max(0, step.value || 0))));
+    bar.style.setProperty('--duration', String(Math.min(30000, Math.max(100, step.durationMs || 100))));
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.className = 'segment-jump';
+    const detail = Number.isFinite(step.value) && Number.isFinite(step.durationMs)
+      ? step.value + '% · ' + step.durationMs / 1000 + ' 秒' : '请核对数值';
+    jump.title = '编辑第 ' + (index + 1) + ' 步 · ' + detail;
+    jump.setAttribute('aria-label', jump.title);
+    jump.addEventListener('click', () => {
+      const field = el('steps').children[index]?.querySelector('input');
+      field?.focus();
+      field?.select();
+    });
+    bar.append(jump);
     if (draft.steps.length <= 8) {
       const value = text('b', Number.isFinite(step.value) ? `${step.value}%` : '—', 'timeline-value'); value.setAttribute('aria-hidden', 'true'); bar.append(value);
     }
@@ -340,6 +355,28 @@ button('stop-all').addEventListener('click', () => {
 });
 button('load-pattern').addEventListener('click', () => void (async () => { if (!busy && await discardDraft() && !busy) { const pattern = library?.data.patterns.find(item => item.id === select('patterns').value); if (pattern) loadPattern(pattern); } })());
 button('new-pattern').addEventListener('click', () => void (async () => { if (!busy && await discardDraft() && !busy) loadPattern(); })());
+// A preset is an unsaved copy, never a command to a device.
+const presets = [
+  ['preset-wave', [[0,1000],[10,1000],[20,1000],[0,1000]]],
+  ['preset-double', [[25,200],[0,200],[16,200],[0,600]]],
+  ['preset-pulse', [[18,600],[0,600],[18,600],[0,600]]],
+] as const;
+for (const [id, values] of presets) {
+  const preset = button(id);
+  preset.addEventListener('click', async () => {
+    if (busy || !(await discardDraft()) || busy) return;
+    const name = preset.textContent!.trim();
+    const saved = library?.data.patterns ?? [];
+    draft = { name: saved.some(p => p.name.trim() === name) ? copyName(name, saved) : name, cycles: 1,
+      steps: values.map(([value,durationMs]) => ({ value, durationMs })) };
+    dirty = true;
+    draftRevision = library?.revision ?? 0;
+    clearError();
+    renderEditor();
+    input('pattern-name').focus({ preventScroll: true });
+    notify('已载入预设草稿。保存后可选择播放。');
+  });
+}
 button('refresh-library').addEventListener('click', () => void action(async () => { const result = await request('/api/library', undefined, false) as unknown as Persisted; acceptLibrary(result); }, '已刷新保存资料，未保存的草稿保留。'));
 for (const id of ['pattern-name', 'pattern-cycles']) input(id).addEventListener('input', () => { clearTimingUndo(); dirty = true; updatePreview('metadata'); renderState(); });
 button('add-step').addEventListener('click', () => {
