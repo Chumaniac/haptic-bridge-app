@@ -130,7 +130,7 @@ fieldset:focus-within{border-color:var(--accent)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 
 #strength stop{stop-color:var(--scope-trace)}
-#trace-fill{fill:url(#strength);opacity:.48}
+#trace-fill,#selected-trace{pointer-events:none}
 .scope-heading span,output,.step-tools,legend{font-family:var(--font);font-variant-numeric:tabular-nums}
 .scope-heading span{font-size:12px}
 .scope-heading{flex-wrap:wrap}
@@ -211,7 +211,7 @@ fieldset button{border-radius:50%;width:40px;height:40px}
 #scope path { vector-effect:non-scaling-stroke }
 #scope .grid { stroke:var(--scope-grid); stroke-width:1; opacity:.62 }
 #dividers { stroke:var(--scope-muted); stroke-width:1; opacity:.32 }
-#scope #trace { stroke:var(--scope-trace); stroke-width:2.5; stroke-linejoin:round }
+#scope #trace {stroke:#c1d4cc;stroke-width:1;opacity:.45}
 .scope-heading span, .axis, #jump-steps button { font-family:var(--mono); font-variant-numeric:tabular-nums }
 .monitor .scope-panel output { font-size:14px; line-height:1.8; color:var(--scope-ink) }
 #jump-steps button { position:relative; border:1px solid var(--scope-grid); font-weight:500 }
@@ -326,4 +326,85 @@ fieldset button{border-radius:50%;width:40px;height:40px}
  #main .page-heading p{font-size:13px}
  #main .edit-actions button svg{display:none}
  #main .scope-heading{gap:8px}
+}
+
+:where(button, [role=button], .button, .action) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms, border-color 160ms, color 160ms, opacity 200ms, scale 200ms;
+}
+:is(button, [role=button], .button, .action):not(:disabled, [aria-disabled=true]):active { scale: .98; }
+:is(button, [role=button], .button, .action):is(:disabled, [aria-disabled=true]) { opacity: .4; cursor: not-allowed; }
+:is(button, [role=button], .button, a, input, textarea, select, summary):focus-visible {
+  outline: 3px solid color-mix(in srgb, currentColor 40%, transparent);
+  outline-offset: 3px;
+}
+:is(button, .button, .action) > svg { pointer-events: none; flex-shrink: 0; }
+#export-library,#insert-step,#open-library,#export-apple,#export-android {
+  display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  padding: 8px 16px; min-height: 44px; font-size: 14px; font-weight: 600;
+  border-radius: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / .05);
+}
+:is(#export-library,#insert-step) { background: #111; border-color: #111; color: white; }
+:is(#export-library,#insert-step):not(:disabled):hover { background: #27272a; color: white; }
+:is(#export-library,#insert-step):not(:disabled):active { background: black; }
+@media (prefers-color-scheme:dark) {
+  html:not([data-theme=light]) :is(#export-library,#insert-step) { color: #18181b; background: #fafafa; border-color: #fafafa; }
+  html:not([data-theme=light]) :is(#export-library,#insert-step):not(:disabled):hover { background: #e4e4e7; }
+}
+:is(#open-library,#export-apple,#export-android) { border: 1px solid color-mix(in srgb,currentColor 18%,transparent); background: transparent; color: inherit; }
+:is(#open-library,#export-apple,#export-android):not(:disabled):hover { background: rgb(128 128 128 / .1); }
+:is(#undo-edit,#redo-edit) { min-height: 32px; padding: 4px 10px; border-radius: 8px; }
+:is(#undo-edit,#redo-edit):not(:disabled):hover { background-color: rgb(128 128 128 / .12); }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes enter-content { from { opacity: .45; translate: 0 4px; } }
+  :is(.scope-caption[open]):not([hidden]) { animation: enter-content 180ms ease-out; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(button, [role=button], .button, .action) { transition: none; }
+  :is(button, [role=button], .button, .action):not(:disabled, [aria-disabled=true]):active { scale: 1; }
+}
+
+:root, :root[data-theme] { --r-sm:10px; --r-md:12px; --scope-bg:#202320; --scope-grid:#62665f; --scope-trace:#efb573; --scope-ink:#faf8f0; --scope-readout:#c8ccc4; --accent:var(--ink); --accent-strong:var(--ink); --control-line:var(--line) }
+body { background:color-mix(in srgb,var(--paper) 95%,#86755a) }
+#main .page-heading h1 { font-size:clamp(24px,3vw,36px);letter-spacing:-.05em }
+#main .scope-panel { border-radius:20px; border:6px solid var(--surface); box-shadow:0 1px 2px #19191430,0 12px 28px #19191412; padding:24px 32px; min-width:0 }
+#main .transport { margin:0 0 24px; padding:0; border:0 }
+#main .transport #clock { order:-2; font-size:24px; min-width:8ch; text-align:left; color:#f4f3eb; letter-spacing:-.05em }
+#main #rewind { order:-1; background:#303430; border:0; border-radius:12px; color:#edece7 }
+#main #play { border-radius:12px; color:#171a17; background:#f6f5ef; gap:8px; min-height:44px }
+#main #play:hover { background:#e3e4df }
+#main #scrub { accent-color:#efeee7 }
+#main #scope { height:clamp(150px,17vw,228px); margin-bottom:-8px }
+#main .scope-heading { justify-content:space-between; font:13px var(--mono); color:#d7d9d0 }
+#main .scope-heading h2 { color:inherit; font-size:13px; font-weight:500 }
+.scope-heading h2::before {display:none}
+#scope #segment { fill:#d7b583;opacity:.06 }
+#main #jump-steps button { border-color:transparent; background:#2d312d; border-radius:10px; color:#e0e2da }
+#main #jump-steps button[aria-current] { background:#42382d; color:#ffd39e }
+#main #jump-steps button[data-playing] { border-color:#e6eee5 }
+#main .fine-tune { margin:16px 0; display:grid; grid-template-columns:auto 1fr 1fr; gap:32px; align-items:center; color:#dadbd4 }
+.fine-tune label,.step-switch { display:flex; gap:12px; align-items:center; min-width:0; flex-wrap:wrap; font:500 14px var(--font); color:inherit }
+.fine-tune label span { margin-left:auto; color:white; font:14px var(--mono) }
+#main .fine-tune input { flex:1 0 100%; min-height:32px; padding:0; margin:0; background:transparent; accent-color:#c3d5cc; border:0; cursor:pointer }
+#main .step-switch button { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:12px; color:#f6f7ef; background:#383c38; font:22px var(--font) }
+#main .step-switch button:enabled:hover { background:#505550 }
+#main #wave-form,#main .monitor { border:0; border-radius:18px; padding:24px; box-shadow:0 1px 3px #1111 }
+#main #steps fieldset { padding:16px; border-radius:12px }
+#main #steps fieldset:focus-within { outline-color:var(--muted) }
+#main :is(#insert-step,#export-library) {background:var(--ink);border:0;color:var(--surface)}
+#main :is(#insert-step,#export-library):enabled:hover{opacity:.88}
+#main #wave-form input:not([type=range]),#main select {border-radius:10px}
+@media(max-width:760px) {
+ #main .scope-panel {padding:16px; border-width:4px}
+ #main .fine-tune {grid-template-columns:1fr 1fr;gap:12px}
+ .step-switch {grid-column:1/-1;justify-content:space-between}
+ #main .scope-heading {gap:4px}
+ #main .fine-tune label {display:grid;grid-template-columns:1fr;gap:4px}
+ #main .fine-tune input {width:100%;min-width:0}
+ .fine-tune label span {margin:0}
+ #main .transport {display:grid;grid-template-columns:1fr auto auto;gap:6px;margin:0 0 8px}
+ #main .transport #clock {font-size:18px;min-width:0}
+ #main #play {min-width:72px;padding:8px}
+ #main #wave-form,#main .monitor,#main #steps fieldset {padding:12px}
 }

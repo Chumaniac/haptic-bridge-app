@@ -114,3 +114,115 @@ main .intro{margin-bottom:16px}
  .studio-editor .timeline-stage{padding:14px 12px}.studio-editor .timeline{height:128px}
  #main .step-row input{min-width:0}
 }
+
+:where(button, [role=button], .button, .action) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms, border-color 160ms, color 160ms, opacity 200ms, scale 200ms;
+}
+:is(button, [role=button], .button, .action):not(:disabled, [aria-disabled=true]):active { scale: .98; }
+:is(button, [role=button], .button, .action):is(:disabled, [aria-disabled=true]) { opacity: .4; cursor: not-allowed; }
+:is(button, [role=button], .button, a, input, textarea, select, summary):focus-visible {
+  outline: 3px solid color-mix(in srgb, currentColor 40%, transparent);
+  outline-offset: 3px;
+}
+:is(button, .button, .action) > svg { pointer-events: none; flex-shrink: 0; }
+button.primary,button:not(.primary,.danger,.segment-jump,.text-danger) {
+  display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  padding: 8px 16px; min-height: 44px; font-size: 14px; font-weight: 600;
+  border-radius: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / .05);
+}
+:is(button.primary) { background: #111; border-color: #111; color: white; }
+:is(button.primary):not(:disabled):hover { background: #27272a; color: white; }
+:is(button.primary):not(:disabled):active { background: black; }
+@media (prefers-color-scheme:dark) {
+  html:not([data-theme=light]) :is(button.primary) { color: #18181b; background: #fafafa; border-color: #fafafa; }
+  html:not([data-theme=light]) :is(button.primary):not(:disabled):hover { background: #e4e4e7; }
+}
+:is(button:not(.primary,.danger,.segment-jump,.text-danger)) { border: 1px solid color-mix(in srgb,currentColor 18%,transparent); background: transparent; color: inherit; }
+:is(button:not(.primary,.danger,.segment-jump,.text-danger)):not(:disabled):hover { background: rgb(128 128 128 / .1); }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes enter-content { from { opacity: .45; translate: 0 4px; } }
+  :is(dialog[open],.studio-guide[open],.proposal-panel[open]):not([hidden]) { animation: enter-content 180ms ease-out; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(button, [role=button], .button, .action) { transition: none; }
+  :is(button, [role=button], .button, .action):not(:disabled, [aria-disabled=true]):active { scale: 1; }
+}
+
+:root { --bg:#f0efeb; --surface:#fff; --soft:#f5f5f3; --primary:#181918; --primary-hover:#323431; --on-primary:#fff; --ink:#20221f; --muted:#656861; --border:#dcded9; --focus:#757872 }
+@media(prefers-color-scheme:dark) {
+ :root { color-scheme:dark; --bg:#151615; --surface:#202120; --ink:#f1f0ed; --muted:#b5b8b2; --border:#41443f; --primary:#f5f5f2; --primary-hover:#e3e5e0; --on-primary:#111; --soft:#2c2e2b; --danger:#ffbdb6; --danger-soft:#452424; --focus:#bfc6ba }
+}
+body main, body .topbar { font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif }
+#main .panel, #main .device-rack, dialog { border:0; border-radius:18px; box-shadow:0 1px 3px #16191812 }
+#main :is(input:not([type=range]),select,textarea) { border-radius:10px; padding-inline:12px }
+#main h1 { font-size:clamp(22px,2.2vw,32px);letter-spacing:-.045em }
+#main h2 { font-size:18px;letter-spacing:-.03em }
+#main .hint { line-height:1.7 }
+#main #control-heading { border:0; background:var(--surface); border-radius:16px }
+#main #control-heading .primary, #main button.primary { color:var(--on-primary); background:var(--primary); border:0 }
+#main button.primary:enabled:hover { background:var(--primary-hover) }
+#main #editor .timeline-stage { background:#202320; border:0; border-radius:14px 14px 0 0; padding:20px 20px 8px; gap:12px }
+#editor #timeline { height:168px; overflow-x:auto; gap:4px; padding:0; align-items:stretch; background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),#f0f2ee19 calc(25% - 1px) 25%) }
+#editor #timeline>span { flex:var(--duration) 1 0; min-width:12px; align-self:stretch; height:auto; position:relative; border:0; background:transparent }
+#editor #timeline>span::after { content:""; position:absolute; pointer-events:none; inset:auto 0 0; height:max(2px,calc(var(--strength) * 1%)); border:0; background:repeating-linear-gradient(90deg,#aac6bb 0 4px,transparent 4px 7px) }
+#editor #timeline>span[data-selected] { background:#ffd5a410 }
+#editor #timeline>span[data-selected]::after { background:repeating-linear-gradient(90deg,#efb475 0 4px,transparent 4px 7px) }
+#editor #timeline .timeline-value { position:absolute; z-index:1; top:auto; bottom:clamp(4px,calc(var(--strength) * 1% + 6px),calc(100% - 20px)); pointer-events:none; color:#eceeea; background:#202320; font:12px/16px ui-monospace,monospace }
+#editor #timeline .segment-jump { position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;padding:0;background:transparent;border:0;border-radius:0;cursor:pointer }
+#editor #timeline .segment-jump:is(:hover,:focus-visible) { background:#ffffff12; outline-offset:-3px; outline-color:#eedfc7 }
+#editor .timeline-scale { padding:0 }
+#editor .timeline-scale i { color:#c2c9bf }
+#editor .step-inspector { display:grid; grid-template-columns:auto 1fr 1fr; align-items:center; gap:24px; color:#f3f4ef; background:#202320; border-radius:0 0 14px 14px; padding:16px 20px }
+#editor .step-pager { display:flex; align-items:center; gap:12px; font-weight:500 }
+#editor .step-pager button { color:#f7f8f3; background:#373b36; border:0; padding:0; width:44px; height:44px; font:22px/1 system-ui }
+#editor .step-pager button:enabled:hover {background:#50544e}
+#editor .step-inspector label { display:grid; grid-template-columns:1fr auto; color:#d0d4cd; gap:4px; min-width:0; margin:0; font:13px system-ui }
+#editor .step-inspector label span { color:white; font-variant-numeric:tabular-nums }
+#editor .step-inspector input { grid-column:1/-1; width:100%; min-width:0; min-height:32px; margin:0; padding:0; background:transparent; border:0; accent-color:#c7d9ce; cursor:pointer }
+#steps .step-row[data-selected] { background:var(--soft);border-radius:10px }
+#steps .step-actions button { min-width:36px; min-height:36px; padding:4px; border-radius:9px }
+#main .editor-actions, #main .playback-actions, #main .file-actions { gap:8px; flex-wrap:wrap }
+#main .editor-actions button,#main .file-actions button { padding-inline:12px }
+#main #save-pattern { order:-1 }
+#stop-all { min-height:44px; border-radius:12px; padding:8px 14px }
+.topbar { position:sticky;top:0;z-index:12 }
+@media(max-width:1150px) {
+ #editor .step-inspector { gap:16px; grid-template-columns:1fr 1fr }
+ #editor .step-pager { grid-column:1/-1; justify-content:space-between }
+}
+@media(max-width:660px) {
+ #editor .step-inspector { padding:12px; gap:12px }
+ #editor .step-inspector label { grid-template-columns:1fr }
+ #editor #timeline { height:128px }
+ #main #editor .timeline-stage { padding:12px }
+ #steps .step-actions button { min-height:44px; min-width:44px }
+ #main .editor-actions button { flex:auto }
+ #main .library-picker button,#main .tempo-tools button,#main .studio-presets button { padding:6px 8px; font-size:13px }
+ .topbar #open-studio-guide, #stop-all { padding:6px 8px; font-size:13px }
+}
+body:has(#editor:target) nav a[href="#editor"],
+body:has(#play-heading:target) nav a[href="#play-heading"],
+body:has(#device-heading:target) nav a[href="#device-heading"],
+body:has(#catalog:target) nav a[href="#catalog"],
+body:has(#settings:target) nav a[href="#settings"],
+body:has(#history-heading:target) nav a[href="#history-heading"] { background:color-mix(in srgb,currentColor 12%,transparent); font-weight:600; }
+@media(prefers-reduced-motion:no-preference) {
+ html { scroll-behavior:smooth }
+ #main :is(#editor,.panel,.device-rack) { transition:box-shadow 180ms }
+}
+@media(max-width:660px) {
+ #main .intro {margin-bottom:8px}
+ #main .intro h1 {font-size:22px}
+ #main #control-heading {padding:12px;margin-bottom:12px}
+ #main #control-heading .actions {margin-top:8px}
+ #main #editor .section-heading {margin-bottom:8px}
+ #main .studio-presets {margin:12px 0}
+ #main #editor .library-picker {padding:8px}
+}
+@media(max-width:660px) {
+ body .topbar {gap:4px; padding:8px 12px 4px}
+ .topbar nav a {min-height:40px;white-space:nowrap}
+ html {scroll-padding-top:152px}
+}

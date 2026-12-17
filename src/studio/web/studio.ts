@@ -202,6 +202,49 @@ button('export-history').addEventListener('click', () => {
 function readDraft(): PatternDraft {
   return { ...(draft.id ? { id: draft.id } : {}), name: input('pattern-name').value.trim(), cycles: Number(input('pattern-cycles').value), steps: draft.steps };
 }
+// Mirror the editable draft only. These controls never address a playback channel.
+let editingStep = 0;
+function inspectStep(index: number): void {
+  const timeline = el('timeline');
+  const rows = el('steps').children;
+  if (!rows.length) return;
+  timeline.children[editingStep]?.removeAttribute('data-selected');
+  rows[editingStep]?.removeAttribute('data-selected');
+  editingStep = Math.max(0, Math.min(index, rows.length - 1));
+  const row = rows[editingStep]!;
+  row.setAttribute('data-selected', '');
+  timeline.children[editingStep]?.setAttribute('data-selected', '');
+  el('editing-step').textContent = '第 ' + (editingStep + 1) + ' 步';
+  button('earlier-step').disabled = editingStep === 0;
+  button('later-step').disabled = editingStep === rows.length - 1;
+  const fields = row.querySelectorAll('input');
+  for (const [position, id, unit] of [[0,'strength','%'], [1,'length',' 秒']] as const) {
+    const field = fields[position]!;
+    const range = input('edit-' + id);
+    range.disabled = !field.validity.valid;
+    if (!range.disabled) range.value = field.value;
+    const label = range.disabled ? '—' : field.value + unit;
+    range.setAttribute('aria-valuetext', label);
+    el(id + '-readout').textContent = label;
+  }
+}
+function moveSelection(direction: number): void {
+  inspectStep(editingStep + direction);
+  const chart = el('timeline');
+  const bar = chart.children[editingStep] as HTMLElement | undefined;
+  if (bar && chart.scrollWidth > chart.clientWidth) bar.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+button('earlier-step').onclick = () => moveSelection(-1);
+button('later-step').onclick = () => moveSelection(1);
+for (const [position, id] of ['edit-strength','edit-length'].entries()) {
+  const slider = input(id);
+  slider.addEventListener('input', () => {
+    const field = el('steps').children[editingStep]?.querySelectorAll('input')[position];
+    if (!field || field.disabled || slider.disabled) return;
+    field.value = slider.value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
 function updatePreview(changed: number | 'all' | 'metadata' = 'all'): void {
   draft = readDraft();
   const total = draft.steps.reduce((sum, step) => sum + step.durationMs, 0) * draft.cycles;
@@ -233,6 +276,7 @@ function updatePreview(changed: number | 'all' | 'metadata' = 'all'): void {
   const timeline = el('timeline');
   if (changed === 'all') timeline.replaceChildren(...draft.steps.map(barFor));
   else timeline.children[changed]!.replaceWith(barFor(draft.steps[changed]!,changed));
+  inspectStep(editingStep);
 }
 let timingUndo: PatternDraft['steps'] | null = null;
 function clearTimingUndo(): void {
@@ -268,6 +312,7 @@ function renderEditor(keepTiming = false): void {
   input('pattern-name').value = draft.name; input('pattern-cycles').value = String(draft.cycles);
   const rows = draft.steps.map((step, index) => {
     const row = text('div', '', 'step-row'); row.append(text('span', String(index + 1)));
+    row.addEventListener('focusin', () => inspectStep(index));
     for (const kind of ['value', 'durationMs'] as const) {
       const field = document.createElement('input'); field.type = 'number'; field.required = true;
       field.min = kind === 'value' ? '0' : '0.1'; field.max = kind === 'value' ? '100' : '30'; field.step = kind === 'value' ? '1' : '0.001'; field.value = String(kind === 'value' ? step.value : step.durationMs / 1000);

@@ -86,7 +86,16 @@ SOFTWARE.
         <form id="pattern-form">
 
           <div class="section-heading compact"><h3>强度预览</h3><span id="total-duration" class="muted"></span></div>
-          <div class="timeline-stage"><span class="timeline-scale" aria-hidden="true"><i>100%</i><i>50%</i><i>0%</i></span><div id="timeline" class="timeline" role="group" aria-label="点击节奏段编辑对应强度"></div></div><div class="timeline-caption"><span>横向宽度表示持续时长</span><span>高度表示强度</span></div>
+          <div class="timeline-stage"><span class="timeline-scale" aria-hidden="true"><i>100%</i><i>50%</i><i>0%</i></span><div id="timeline" class="timeline" role="group" aria-label="点击节奏段编辑对应强度"></div></div><div class="step-inspector" role="group" aria-label="调整当前步骤">
+            <div class="step-pager">
+              <button type="button" id="earlier-step" aria-label="上一步">‹</button>
+              <strong id="editing-step"></strong>
+              <button type="button" id="later-step" aria-label="下一步">›</button>
+            </div>
+            <label>强度 <span id="strength-readout"></span><input id="edit-strength" type="range" min="0" max="100" step="1"></label>
+            <label>时长 <span id="length-readout"></span><input id="edit-length" type="range" min="0.1" max="30" step="0.001"></label>
+          </div>
+          <div class="timeline-caption"><span>宽度代表时长</span><span>高度代表强度</span></div>
           <p class="hint">强度为 0 表示停顿。每步 0.1–30 秒，最多 64 步，合计不超过 10 分钟。</p>
           <div class="form-grid"><label>模式名称<input id="pattern-name" required maxlength="48" autocomplete="off" value="新模式" /></label><label>循环次数<input id="pattern-cycles" type="number" min="1" max="10" step="1" required value="1" /></label></div>
           <div class="tempo-tools" role="group" aria-label="调整所有步骤和停顿的时长">
