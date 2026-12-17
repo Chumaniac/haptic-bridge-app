@@ -1,18 +1,20 @@
 import { preset, maxFileBytes } from './preset.js';
 
-import { androidWaveform, validatedPeriod, amplitude, readLibrary, copyName, patternLimit } from './android-waveform.js';
+import { androidWaveform, appleHapticPattern, trailingPauseMs, validatedPeriod, amplitude, readLibrary, copyName, patternLimit } from './android-waveform.js';
 
 const showPageError = () => { document.querySelector('#page-error').hidden = false; };
 window.addEventListener('error', showPageError);
 window.addEventListener('unhandledrejection', showPageError);
 
 const exportButton = document.querySelector('#export-android');
+const appleButton = document.querySelector('#export-apple');
+const appleTiming = document.querySelector('#apple-timing');
 const list = document.querySelector('#steps');
 const trace = document.querySelector('#trace');
 const output = document.querySelector('output');
-const androidPreview = document.querySelector('#android-preview');
-const androidRows = document.querySelector('#android-steps');
-const androidSummary = document.querySelector('#android-summary');
+const platformPreview = document.querySelector('#android-preview');
+const platformRows = document.querySelector('#android-steps');
+const platformSummary = document.querySelector('#android-summary');
 function field(parent, text, value, min, max) {
   const label = document.createElement('label');
   label.textContent = text;
@@ -200,8 +202,9 @@ function clear(message) {
   trace.style.visibility = 'hidden';
   axis.hidden = true;
   highlightStep(null);
-  androidPreview.hidden = true;
-  exportButton.disabled = libraryButton.disabled = true;
+  platformPreview.hidden = true;
+  exportButton.disabled = appleButton.disabled = libraryButton.disabled = true;
+  appleTiming.textContent = '';
   output.textContent = message;
 }
 function readDraft() {
@@ -237,7 +240,7 @@ function preview(validForm = false) {
     let elapsed=0;
     const points = ['M0 120'];
     // Share rows across edits so typing in one field keeps the other cells intact.
-    while (androidRows.rows.length > draft.length) androidRows.deleteRow(-1);
+    while (platformRows.rows.length > draft.length) platformRows.deleteRow(-1);
     draft.forEach(({value,durationMs},index)=>{
       const jump = steps[index].jump;
       const label = '步骤 '+(index+1)+'，强度 '+value+'%，'+durationMs+' 毫秒';
@@ -249,8 +252,8 @@ function preview(validForm = false) {
       steps[index].width = 600*durationMs/period;
       elapsed += durationMs;
       points.push('V'+(120-value),'H'+(600*elapsed/period).toFixed(2));
-      const row = androidRows.rows[index] ?? androidRows.insertRow();
-      [index+1,durationMs,amplitude(value)].forEach((number,column) => {
+      const row = platformRows.rows[index] ?? platformRows.insertRow();
+      [index+1,durationMs,amplitude(value),value ? value / 100 : '停顿'].forEach((number,column) => {
         const cell = row.cells[column] ?? row.insertCell();
         const text = String(number);
         if (cell.textContent !== text) cell.textContent = text;
@@ -269,18 +272,26 @@ function preview(validForm = false) {
   axis.hidden = false;
   highlightStep(document.activeElement);
   output.textContent = `每轮 ${period/1000} 秒 × ${cycles} 轮 · 共 ${total/1000} 秒`;
-  androidSummary.textContent = `导出共 ${draft.length * cycles} 步。下表显示一轮，强度 0 表示停顿。`;
+  const pause = trailingPauseMs(draft);
+  appleButton.disabled = pause === period;
+  appleTiming.textContent = appleButton.disabled
+    ? '当前只有停顿。把至少一步的强度调到 0 以上，即可导出 Apple 文件。'
+    : pause ? `Apple 文件在第 ${(total-pause)/1000} 秒结束，末尾 ${pause/1000} 秒停顿不写入文件。`
+            : `两个平台的节奏都在第 ${total/1000} 秒结束。`;
+  platformSummary.textContent = `Android 共 ${draft.length * cycles} 步，Apple 共 ${draft.filter(step=>step.value>0).length * cycles} 段振动。停顿通过时间间隔保留。`;
   exportButton.disabled = libraryButton.disabled = false;
-  androidPreview.hidden = false;
+  platformPreview.hidden = false;
   return {draft, cycles};
 }
-exportButton.addEventListener('click', () => {
+function exportCurrent(convert, filename) {
   const params = preview();
   if (!params) return;
   try {
-    download(androidWaveform(params.draft, params.cycles), 'android-waveform.json');
+    download(convert(params.draft, params.cycles), filename);
   } catch (error) { output.textContent=error.message; }
-});
+}
+exportButton.onclick = () => exportCurrent(androidWaveform, 'android-waveform.json');
+appleButton.onclick = () => exportCurrent(appleHapticPattern, 'haptic-pattern.ahap');
 form.addEventListener('input', event => {
   if (event.target === selector) return;
   if (beforeFocus) {

@@ -1,6 +1,41 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { androidWaveform } from '../src/studio/web/android-waveform.ts';
+import { androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
+
+test('AHAP skips silent events but preserves each start time across cycles', () => {
+  const steps = [
+    {value:0,durationMs:101}, {value:25,durationMs:200}, {value:0,durationMs:300},
+    {value:100,durationMs:400}, {value:0,durationMs:500}, {value:0,durationMs:100},
+  ];
+  const file = appleHapticPattern(steps, 2);
+  assert.equal(file.Version, 1);
+  assert.deepEqual(file.Pattern.map(({Event}) => [Event.Time, Event.EventDuration]), [
+    [0.101,0.2], [0.601,0.4], [1.702,0.2], [2.202,0.4],
+  ]);
+  assert.deepEqual(file.Pattern[0]!.Event, {
+    Time:0.101, EventType:'HapticContinuous', EventDuration:0.2,
+    EventParameters:[{ParameterID:'HapticIntensity',ParameterValue:0.25}],
+  });
+  assert.equal(file.Pattern[1]!.Event.EventParameters[0]!.ParameterValue, 1);
+  assert.equal(trailingPauseMs(steps), 600);
+  const last = file.Pattern.at(-1)!.Event;
+  const total = androidWaveform(steps,2).timings.reduce((sum,ms)=>sum+ms,0);
+  assert.equal(Math.round((last.Time+last.EventDuration)*1000)+trailingPauseMs(steps),total);
+});
+
+test('AHAP respects the editor limits and never pretends a pause is a vibration', () => {
+  const long = {value:1,durationMs:30000};
+  const full = appleHapticPattern([long,long],10);
+  assert.equal(full.Pattern.length,20);
+  assert.equal(full.Pattern.at(-1)!.Event.Time,570);
+  assert.equal(full.Pattern.at(-1)!.Event.EventDuration,30);
+  assert.equal(trailingPauseMs([long]),0);
+  assert.throws(()=>appleHapticPattern([{value:0,durationMs:100}],1),/只有停顿/);
+  assert.throws(()=>appleHapticPattern([long,long,long],10),/10 分钟/);
+  assert.throws(()=>appleHapticPattern([{...long,value:101}],1));
+  assert.throws(()=>appleHapticPattern([{...long,durationMs:99}],1));
+  assert.throws(()=>appleHapticPattern([long],0));
+});
 
 test('Android export preserves pauses, finite cycles and amplitude endpoints', () => {
   assert.deepEqual(androidWaveform([{value:0,durationMs:100},{value:50,durationMs:200},{value:100,durationMs:300}],2), {

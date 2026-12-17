@@ -4,7 +4,7 @@
 
 [![Build](https://github.com/Chumaniac/haptic-bridge-app/actions/workflows/user-edition.yml/badge.svg?branch=main)](https://github.com/Chumaniac/haptic-bridge-app/actions/workflows/user-edition.yml) [![License](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
-调整每次振动的强度、时长和停顿，预览波形，导出 Android 参数。
+调整振动强度、时长和停顿。在网页上设计一次节奏，就能分别导出 Android 参数和 Apple 触感文件。
 
 **[在线设计振动节奏](https://chumaniac.github.io/haptic-bridge-app/)**　可从「双击提醒」开始，强度设为 0 表示停顿。
 
@@ -18,6 +18,15 @@
 工作台解压后，Windows 双击 `Start.cmd`，Linux 运行 `./start.sh`。使用时保留终端窗口，按 Ctrl+C 退出。 轻量版解压后运行 `HapticBridge.exe` 或 `./HapticBridge`。
 
 [![Haptic Bridge 的节奏编排与波形预览](docs/preview/online.png)](https://chumaniac.github.io/haptic-bridge-app/)
+
+## 把同一段节奏交给两端开发者
+
+在[网页编辑器](https://chumaniac.github.io/haptic-bridge-app/)选择「双击提醒」，点「使用这个节奏」，再从「导出当前节奏」选择平台。
+
+- **Android .json** 保留每步毫秒数和 0–255 的强度，按设定轮数展开。
+- **Apple .ahap** 可交给 [Core Haptics](https://developer.apple.com/documentation/corehaptics/representing-haptic-patterns-in-ahap-files) 加载。振动按秒定位，轮与轮之间的停顿保留。文件在最后一次振动结束时截止。网页会显示末尾还剩多少停顿，外部重复播放时请按完整周期安排下一轮。
+
+平台文件仅包含当前节奏的振动参数。要继续编辑，点「保存全部节奏」。网页不会驱动硬件，实际手感需在目标设备上确认。已发布的桌面安装包仍以下载表为准。
 
 <details><summary>文件限制与快捷键</summary>
 

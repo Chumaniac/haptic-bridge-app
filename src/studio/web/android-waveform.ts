@@ -36,6 +36,38 @@ export function androidWaveform(steps: readonly Step[], cycles: number) {
   return {timings, amplitudes, repeat: -1};
 }
 
+// Keep the cursor in integer milliseconds. Pauses move the start of the next
+// event, including across cycles. No artificial vibration is added at the end.
+export function appleHapticPattern(steps: readonly Step[], cycles: number) {
+  validatedPeriod(steps, cycles);
+  const events = [];
+  let elapsedMs = 0;
+  for (let cycle = 0; cycle < cycles; cycle++) {
+    for (const {value, durationMs} of steps) {
+      if (value > 0) {
+        events.push({Event: {
+          Time: elapsedMs / 1000,
+          EventType: 'HapticContinuous',
+          EventDuration: durationMs / 1000,
+          EventParameters: [{ParameterID: 'HapticIntensity', ParameterValue: value / 100}],
+        }});
+      }
+      elapsedMs += durationMs;
+    }
+  }
+  if (!events.length) throw Error('节奏只有停顿。请把至少一步的强度调到 0 以上，再导出 Apple 文件。');
+  return {Version: 1, Pattern: events};
+}
+
+// Preview the end of the last event without allocating the expanded waveform.
+export function trailingPauseMs(steps: readonly Step[]) {
+  let pause = 0;
+  for (let i = steps.length - 1; i >= 0 && steps[i]!.value === 0; i--) {
+    pause += steps[i]!.durationMs;
+  }
+  return pause;
+}
+
 // Keep the static editor dependency-free. Reject unknown fields rather than lose them on export.
 function fields(value: object, count: number) {
   return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === count;

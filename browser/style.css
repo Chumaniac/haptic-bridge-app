@@ -44,8 +44,8 @@ button,select,input{font:inherit}
 button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 16px;border:1px solid var(--control-line);border-radius:8px;background:var(--surface);color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;touch-action:manipulation;transition:background-color .12s ease,border-color .12s ease,color .12s ease}
 button:hover:not(:disabled){background:var(--hover);color:var(--ink)}
 button:disabled{opacity:.5;cursor:default}
-.wave-actions button:first-child{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
-.wave-actions button:first-child:hover:not(:disabled){border-color:var(--accent-strong);background:var(--accent-strong);color:var(--on-accent)}
+.wave-actions button[type=submit]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.wave-actions button[type=submit]:hover:not(:disabled){border-color:var(--accent-strong);background:var(--accent-strong);color:var(--on-accent)}
 label{display:block;font-size:12px;color:var(--muted)}
 input,select{display:block;width:100%;min-height:40px;padding:8px;border:1px solid var(--control-line);border-radius:8px;background:var(--surface);color:var(--ink);transition:border-color .12s ease}
 input{font:14px var(--mono)}
@@ -110,14 +110,13 @@ fieldset:focus-within{border-color:var(--accent)}
 }
 .wave-actions{margin-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .wave-actions button{min-height:44px;justify-content:center;padding-inline:8px}
-.wave-actions button:first-child{grid-column:1/-1}
-@media(max-width:420px), (min-width:801px) and (max-width:960px){.wave-actions{grid-template-columns:1fr}}
+@media(max-width:340px){.wave-actions{grid-template-columns:1fr}}
 .handoff-note{margin:16px 0 0;font-size:12px;line-height:1.8;color:var(--muted)}
 
 @media(max-width:800px){
   .editor-workspace{grid-template-columns:1fr;gap:16px}
   .monitor{display:contents}
-  .wave-actions,.handoff-note{order:1;margin-top:0}
+  .wave-actions,.platform-export,.handoff-note{order:1;margin-top:0}
   .scope-panel{padding:16px}
   #scope{min-height:96px;margin:16px 0 0}
   .page-heading{margin:16px 0 24px}
@@ -249,3 +248,12 @@ fieldset button{border-radius:50%;width:40px;height:40px}
 .pattern-actions button:disabled { opacity:.5; cursor:default }
 #pattern-select { max-width:100%; text-overflow:ellipsis }
 @media print { .pattern-actions { display:none } }
+
+.platform-export{margin-top:16px;padding:16px;border-radius:12px;background:var(--surface);border:1px solid var(--control-line)}
+.platform-export h2{margin:0;font-size:15px;font-weight:600}
+.platform-export .wave-actions{margin-top:12px}
+.platform-export button span{font:12px var(--mono);color:var(--muted)}
+#apple-timing{font-size:13px;line-height:1.6;margin:12px 0 0;color:var(--muted)}
+#apple-timing:empty{display:none}
+@media(max-width:800px){.platform-export{margin-top:0}}
+@media print{.platform-export{display:none}}

@@ -48,7 +48,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import os,json,hashlib,zipfile
-          expected={'index.html','editor.js','preset.js','android-waveform.js','style.css','haptic.svg'}
+          expected={'index.html','editor.js','preset.js','android-waveform.js','style.css','haptic.svg','controller.webp'}
           root=Path('browser-dist');files=list(root.rglob('*'));assert len(files)<=32
           assert {p.name for p in files if p.is_file()}==expected
           assert all(p.is_file() and not p.is_symlink() and p.parent==root and p.stat().st_size<=8*1024**2 for p in files)
