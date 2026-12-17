@@ -1,6 +1,6 @@
 import { preset, maxFileBytes } from './preset.js';
 
-import { androidWaveform, appleHapticPattern, trailingPauseMs, validatedPeriod, amplitude, readLibrary, copyName, patternLimit } from './android-waveform.js';
+import { playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs, validatedPeriod, amplitude, readLibrary, copyName, patternLimit } from './android-waveform.js';
 
 const showPageError = () => { document.querySelector('#page-error').hidden = false; };
 window.addEventListener('error', showPageError);
@@ -188,13 +188,99 @@ function explainField(field) {
   if (fieldError.textContent !== message) fieldError.textContent = message;
   clear(message);
 }
+const play = document.querySelector('#play');
+const playLabel = document.querySelector('#play-label');
+const rewind = document.querySelector('#rewind');
+const playhead = document.querySelector('#playhead');
+const scrub = document.querySelector('#scrub');
+const clock = document.querySelector('#clock');
+const playStatus = document.querySelector('#play-status');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let track = null, frame = 0, timer = 0, running = false, started = 0, elapsed = 0;
+let lit = null;
+function pausePlayback(at) {
+  running = false;
+  cancelAnimationFrame(frame);
+  clearTimeout(timer);
+  play.removeAttribute('data-playing');
+  if (at !== undefined && track) paintPlayback(at);
+  playLabel.textContent = !track || elapsed === 0 ? '播放' : elapsed >= track.total ? '重播' : '继续';
+}
+function resetPlayback() {
+  elapsed = 0;
+  pausePlayback();
+  track = null;
+  lit?.removeAttribute('data-playing');
+  lit = null;
+  playhead.setAttribute('visibility','hidden');
+  playStatus.textContent = '';
+  clock.textContent = '0 秒';
+  scrub.value = '0';
+  scrub.removeAttribute('aria-valuetext');
+  rewind.disabled = play.disabled = scrub.disabled = true;
+}
+function paintPlayback(ms) {
+  const {draft,period,cycles,total} = track;
+  elapsed = Math.max(0, Math.min(total, Math.round(ms)));
+  const {cycle,index,within,remaining} = playbackPosition(draft,period,cycles,elapsed);
+  const next = steps[index].jump;
+  if (lit !== next) {
+    lit?.removeAttribute('data-playing');
+    lit = next;
+    lit.setAttribute('data-playing','');
+  }
+  const description = '第 '+cycle+' 轮 · 步骤 '+(index+1)+' · '+(draft[index].value ? draft[index].value+'%' : '停顿');
+  if (playStatus.textContent !== description) playStatus.textContent = description;
+  const time = running && elapsed < total
+    ? (Math.floor(elapsed/100)/10).toFixed(1)+' 秒' : elapsed/1000+' 秒';
+  if (clock.textContent !== time || elapsed === total || !running || reduceMotion.matches) {
+    clock.textContent = time;
+    scrub.value = String(elapsed);
+    scrub.setAttribute('aria-valuetext',time+'，'+description);
+  }
+  playhead.setAttribute('visibility','visible');
+  playhead.setAttribute('transform','translate('+(600*within/period)+' 0)');
+  const atStart = elapsed === 0 && !running;
+  if (rewind.disabled !== atStart) rewind.disabled = atStart;
+  return remaining;
+}
+function tick() {
+  if (!running) return;
+  const remaining = paintPlayback(performance.now()-started);
+  if (elapsed >= track.total) { pausePlayback(); return; }
+  // Reduced motion moves only on a step boundary. Neither clock accumulates drift.
+  if (reduceMotion.matches) timer = setTimeout(tick, Math.max(1, remaining));
+  else frame = requestAnimationFrame(tick);
+}
+function pauseAtCurrentTime() {
+  if (!running) return;
+  pausePlayback(performance.now()-started);
+}
+play.onclick = () => {
+  if (running) { pauseAtCurrentTime(); return; }
+  if (!track || document.hidden) return;
+  if (elapsed >= track.total) elapsed = 0;
+  running = true;
+  playLabel.textContent = '暂停';
+  play.setAttribute('data-playing','');
+  started = performance.now()-elapsed;
+  tick();
+};
+rewind.onclick = () => pausePlayback(0);
+scrub.oninput = () => pausePlayback(scrub.valueAsNumber);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseAtCurrentTime(); });
+window.addEventListener('pagehide', pauseAtCurrentTime);
+reduceMotion.addEventListener('change', pauseAtCurrentTime);
+
 function refresh(changed) {
+  resetPlayback();
   shapeChanged ||= changed;
   const invalid = form.querySelector('input:invalid');
   explainField(invalid);
   if (!invalid && form.checkValidity()) preview(true);
 }
 function clear(message) {
+  resetPlayback();
   dividers.removeAttribute('d');
   jumpSteps.hidden = true;
   shapeChanged = true;
@@ -236,6 +322,11 @@ function preview(validForm = false) {
     return null;
   }
   const total = period * cycles;
+  if (!track) {
+    track = {draft,period,cycles,total};
+    scrub.max = String(total);
+    play.disabled = scrub.disabled = false;
+  }
   if (shapeChanged) {
     let elapsed=0;
     const points = ['M0 120'];
@@ -392,6 +483,7 @@ removePattern.onclick = () => {
   status.textContent = '已移除。当前为「'+patterns[active].name+'」，保存全部节奏后生效。';
 };
 function showPattern(pattern) {
+  resetPlayback();
   undo.length = redo.length = 0;
   beforeFocus = null;
   updateHistory();
@@ -449,14 +541,14 @@ function newId() {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
 
-// Ctrl/⌘ + Enter previews, Ctrl/⌘ + S exports the library file, with Shift the Android parameters.
+// Ctrl/⌘ + Enter plays or pauses, Ctrl/⌘ + S exports the library file, with Shift the Android parameters.
 window.addEventListener('keydown', event => {
   if (event.isComposing || event.repeat || !(event.ctrlKey || event.metaKey) || event.altKey) return;
   const key = event.key.toLowerCase();
   if (key === 'z' && !event.target.closest?.('input,textarea,[contenteditable]')) {
     event.preventDefault();
     (event.shiftKey ? redoButton : undoButton).click();
-  } else if (key === 'enter' && !event.shiftKey) { event.preventDefault(); preview(); }
+  } else if (key === 'enter' && !event.shiftKey) { event.preventDefault(); if (play.disabled) preview(); else play.click(); }
   else if (key === 'o' && !event.shiftKey) { event.preventDefault(); openButton.click(); }
   else if (key === 's') { event.preventDefault(); (event.shiftKey ? exportButton : libraryButton).click(); }
 });

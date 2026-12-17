@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
+import { playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
 
 test('AHAP skips silent events but preserves each start time across cycles', () => {
   const steps = [
@@ -79,4 +79,16 @@ test('copy names remain distinct and valid when the original uses the full name 
   assert.equal(patternLimit, limits.patterns);
   data.patterns[1]!.name = second;
   assert.deepEqual(readLibrary(JSON.stringify(data)), librarySchema.parse(data));
+});
+
+test('the visual clock respects exact step and repeat boundaries, including the final pause', () => {
+  const steps = [{value:50,durationMs:150},{value:0,durationMs:350}];
+  const at = (ms: number) => playbackPosition(steps,500,2,ms);
+  assert.equal(at(-20).within,0);
+  assert.equal(at(149).index,0);
+  assert.equal(at(150).index,1);
+  assert.equal(at(499).remaining,1);
+  assert.deepEqual(at(500), {cycle:2,index:0,within:0,remaining:150});
+  assert.deepEqual(at(1000), {cycle:2,index:1,within:500,remaining:0});
+  assert.deepEqual(at(1500),at(1000));
 });

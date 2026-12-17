@@ -8,6 +8,8 @@
 
 **[在线设计振动节奏](https://chumaniac.github.io/haptic-bridge-app/)**　可从「双击提醒」开始，强度设为 0 表示停顿。
 
+网页播放时会标出当前步骤、强度和停顿。波形表示一轮，进度条覆盖全部轮次。拖动进度条可以逐段查看，切到后台自动暂停。编辑节奏后从头开始。网页不会驱动设备。
+
 ## 下载
 
 | 版本 | 用途 | 下载 |
@@ -30,7 +32,7 @@
 
 <details><summary>文件限制与快捷键</summary>
 
-用 Ctrl/⌘ + O 打开节奏文件（v1 JSON，最多 128 KiB、1–20 个节奏，每个 1–64 步）。按 Ctrl/⌘ + Enter 预览，Ctrl/⌘ + S 保存全部节奏和偏好，Ctrl/⌘ + Shift + S 导出当前节奏的 Android 参数。
+用 Ctrl/⌘ + O 打开节奏文件（v1 JSON，最多 128 KiB、1–20 个节奏，每个 1–64 步）。按 Ctrl/⌘ + Enter 播放或暂停波形，Ctrl/⌘ + S 保存全部节奏和偏好，Ctrl/⌘ + Shift + S 导出当前节奏的 Android 参数。
 
 </details>
 

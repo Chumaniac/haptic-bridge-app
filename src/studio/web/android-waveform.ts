@@ -115,3 +115,19 @@ export function readLibrary(text: string): Library {
   }
   return data;
 }
+
+// Keep one copy of the steps even for ten cycles. Input is validated by the
+// editor before the clock starts. At the end, hold the final frame, not step 1.
+export function playbackPosition(steps: readonly Step[], period: number, cycles: number, elapsed: number) {
+  const ms = Math.max(0, Math.min(period * cycles, elapsed));
+  const round = Math.min(cycles - 1, Math.floor(ms / period));
+  const within = ms - round * period;
+  let boundary = 0;
+  for (const [index, step] of steps.entries()) {
+    boundary += step.durationMs;
+    if (within < boundary || index === steps.length - 1) {
+      return { cycle: round + 1, index, within, remaining: boundary - within };
+    }
+  }
+  throw Error('请先添加一个步骤。');
+}
