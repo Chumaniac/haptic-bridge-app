@@ -1,4 +1,4 @@
-import { retimeSteps, androidWaveform, appleHapticPattern, trailingPauseMs, copyName } from './android-waveform.ts';
+import { splitStep, retimeSteps, androidWaveform, appleHapticPattern, trailingPauseMs, copyName } from './android-waveform.ts';
 import type { StudioState } from '../core.ts';
 import type { Persisted, PatternDraft, Library, Pattern } from '../schema.ts';
 
@@ -171,7 +171,7 @@ function renderState(): void {
   el('pattern-form').inert = busy; el('preferences-form').inert = busy;
   for (const id of ['new-pattern','load-pattern','duplicate-pattern','preset-wave','preset-double','preset-pulse']) button(id).disabled = busy;
   button('add-step').disabled = busy || draft.steps.length >= 64;
-  button('copy-step').disabled = button('add-step').disabled;
+  button('split-step').disabled = button('copy-step').disabled = button('add-step').disabled;
   button('undo-copy').disabled = busy;
   select('move-step').disabled = busy || draft.steps.length < 2;
   const source = el('play-source');
@@ -243,8 +243,8 @@ function moveSelection(direction: number): void {
   const bar = chart.children[editingStep] as HTMLElement | undefined;
   if (bar && chart.scrollWidth > chart.clientWidth) bar.scrollIntoView({block:'nearest',inline:'nearest'});
 }
-// Copies and moves stay local. An edit, save or rerender invalidates the one-step undo.
-let stepUndo: { index: number; from?: number; wasDirty: boolean } | null = null;
+// Copies, splits and moves stay local. An edit, save or rerender invalidates the one-step undo.
+let stepUndo: { index: number; from?: number; originalMs?: number; wasDirty: boolean } | null = null;
 function forgetStepUndo(): void {
   stepUndo = null;
   button('undo-copy').hidden = true;
@@ -285,47 +285,53 @@ el('steps').addEventListener('keydown', event => {
     }
     return;
   }
-  if (event.key !== 'Enter' || !event.shiftKey || event.altKey) return;
+  if (event.key !== 'Enter' || event.shiftKey === event.altKey) return;
   event.preventDefault();
   const count = draft.steps.length;
-  if (!event.repeat) button('copy-step').click();
+  if (!event.repeat) button(event.altKey ? 'split-step' : 'copy-step').click();
   if (draft.steps.length > count) el('steps').children[editingStep]?.querySelectorAll('input')[column]?.focus();
 });
-button('copy-step').onclick = () => {
+button('copy-step').onclick = () => insertStep(false);
+button('split-step').onclick = () => insertStep(true);
+function insertStep(split: boolean): void {
   if (busy || draft.steps.length >= 64 || !el<HTMLFormElement>('pattern-form').reportValidity()) return;
   const current = readDraft();
   const original = current.steps[editingStep];
   if (!original) return;
-  const total = current.steps.reduce((sum, step) => sum + step.durationMs, original.durationMs);
+  const total = current.steps.reduce((sum, step) => sum + step.durationMs, split ? 0 : original.durationMs);
   if (total * current.cycles > 600000) {
     el('copy-state').textContent = '复制后会超过十分钟，请先缩短时长或减少轮数。';
     return;
   }
   const index = editingStep + 1;
   const wasDirty = dirty;
-  current.steps.splice(index, 0, {...original});
+  if (split) {
+    try { current.steps.splice(editingStep, 1, ...splitStep(original)); }
+    catch (error) { el('copy-state').textContent = (error as Error).message; return; }
+  } else current.steps.splice(index, 0, {...original});
   draft = current;
   editingStep = index;
   dirty = true;
   renderEditor();
-  stepUndo = { index, wasDirty };
-  button('undo-copy').textContent = '撤销复制';
+  stepUndo = split ? { index, wasDirty, originalMs:original.durationMs } : { index, wasDirty };
+  button('undo-copy').textContent = split ? '撤销拆分' : '撤销复制';
   button('undo-copy').hidden = false;
-  el('copy-state').textContent = '已插入第 ' + (index + 1) + ' 步';
+  el('copy-state').textContent = split ? '已拆成 ' + current.steps[index-1]!.durationMs + ' 和 ' + current.steps[index]!.durationMs + ' 毫秒' : '已插入第 ' + (index + 1) + ' 步';
   moveSelection(0);
   if (button('copy-step').disabled) button('undo-copy').focus({preventScroll:true});
-};
+}
 button('undo-copy').onclick = () => {
   if (busy || !stepUndo) return;
-  const { index, from, wasDirty } = stepUndo;
+  const { index, from, originalMs, wasDirty } = stepUndo;
   const [step] = draft.steps.splice(index, 1);
   if (from !== undefined) draft.steps.splice(from, 0, step!);
+  if (originalMs !== undefined) draft.steps[index - 1]!.durationMs = originalMs;
   editingStep = from ?? index - 1;
   dirty = wasDirty;
   renderEditor();
   moveSelection(0);
-  el('copy-state').textContent = from === undefined ? '已撤销复制' : '已撤销移动';
-  el(from === undefined ? 'copy-step' : 'move-step').focus({preventScroll:true});
+  el('copy-state').textContent = originalMs !== undefined ? '已撤销拆分' : from === undefined ? '已撤销复制' : '已撤销移动';
+  el(originalMs !== undefined ? 'split-step' : from === undefined ? 'copy-step' : 'move-step').focus({preventScroll:true});
 };
 button('earlier-step').onclick = () => moveSelection(-1);
 button('later-step').onclick = () => moveSelection(1);

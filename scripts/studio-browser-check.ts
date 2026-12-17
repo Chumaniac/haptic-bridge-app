@@ -115,6 +115,14 @@ try {
   await page.getByRole('button', { name: '第 2 步上移', exact: true }).click();
   assert.equal(await page.getByRole('spinbutton', { name: '第 1 步强度', exact: true }).inputValue(), '45');
   const beforeCopy = app.store.snapshot().revision;
+  const firstTime=page.locator('#steps .step-row').first().locator('input').last();
+  await firstTime.press('Alt+Enter');
+  assert.deepEqual(await page.locator('#steps input:nth-of-type(2)').evaluateAll(
+    fields=>fields.map(field=>(field as HTMLInputElement).valueAsNumber)),[0.25,0.25,1.5]);
+  await page.locator('#undo-copy').click();
+  assert.equal(await firstTime.inputValue(), '0.5');
+  assert.equal(app.store.snapshot().revision, beforeCopy);
+  scenarios.push('split-in-draft-and-restore-duration');
   await page.getByRole('spinbutton', { name: '第 1 步强度', exact: true }).press('Shift+Enter');
   assert.equal(await page.locator('#steps .step-row').count(), 3);
   assert.equal(await page.locator('#steps input:focus').getAttribute('aria-label'), '第 2 步强度');

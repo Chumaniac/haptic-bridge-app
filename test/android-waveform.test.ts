@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { retimeSteps, playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
+import { splitStep, retimeSteps, playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
 
 test('AHAP skips silent events but preserves each start time across cycles', () => {
   const steps = [
@@ -102,4 +102,16 @@ test('timing scales pauses and rounds the full period once without changing the 
   assert.throws(() => retimeSteps([{value:0,durationMs:100}], 1, 80));
   assert.throws(() => retimeSteps([{value:1,durationMs:30000}], 1, 120));
   assert.throws(() => retimeSteps(Array(3).fill({value:10,durationMs:20000}), 10, 120));
+});
+
+test('split keeps odd milliseconds, amplitude and pauses without changing its source', () => {
+  const source={value:43,durationMs:501};
+  const [a,b]=splitStep(source);
+  assert.deepEqual([a,b],[{value:43,durationMs:250},{value:43,durationMs:251}]);
+  a.value=12;
+  assert.equal(source.durationMs,501);
+  assert.equal(source.value,43);
+  assert.equal(b.value,43);
+  assert.deepEqual(splitStep({value:0,durationMs:200}),[{value:0,durationMs:100},{value:0,durationMs:100}]);
+  for(const durationMs of [199,100,200.5,NaN,30001])assert.throws(()=>splitStep({value:0,durationMs}));
 });
