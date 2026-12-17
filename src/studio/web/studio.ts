@@ -173,6 +173,7 @@ function renderState(): void {
   button('add-step').disabled = busy || draft.steps.length >= 64;
   button('copy-step').disabled = button('add-step').disabled;
   button('undo-copy').disabled = busy;
+  select('move-step').disabled = busy || draft.steps.length < 2;
   const source = el('play-source');
   const savedName = select('play-pattern').selectedOptions[0]?.textContent;
   const targetName = playback?.name || savedName;
@@ -213,6 +214,12 @@ function inspectStep(index: number): void {
   timeline.children[editingStep]?.removeAttribute('data-selected');
   rows[editingStep]?.removeAttribute('data-selected');
   editingStep = Math.max(0, Math.min(index, rows.length - 1));
+  const target = select('move-step');
+  if (target.options.length !== rows.length + 1) {
+    target.replaceChildren(new Option('移动到…', ''), ...Array.from(rows, (_, i) => new Option('第 ' + (i + 1) + ' 步', String(i))));
+  }
+  target.value = '';
+  target.disabled = busy || rows.length === 1;
   const row = rows[editingStep]!;
   row.setAttribute('data-selected', '');
   timeline.children[editingStep]?.setAttribute('data-selected', '');
@@ -236,20 +243,50 @@ function moveSelection(direction: number): void {
   const bar = chart.children[editingStep] as HTMLElement | undefined;
   if (bar && chart.scrollWidth > chart.clientWidth) bar.scrollIntoView({block:'nearest',inline:'nearest'});
 }
-// The copy stays local. An edit, save or rerender invalidates the one-step undo.
-let copiedStep: { index: number; wasDirty: boolean } | null = null;
-function forgetCopy(): void {
-  copiedStep = null;
+// Copies and moves stay local. An edit, save or rerender invalidates the one-step undo.
+let stepUndo: { index: number; from?: number; wasDirty: boolean } | null = null;
+function forgetStepUndo(): void {
+  stepUndo = null;
   button('undo-copy').hidden = true;
   el('copy-state').textContent = '';
 }
-el('pattern-form').addEventListener('input', forgetCopy);
+el('pattern-form').addEventListener('input', event => {
+  if (event.target !== select('move-step')) forgetStepUndo();
+});
+function reorderStep(from: number, index: number): boolean {
+  if (busy || from === index || !draft.steps[from] || !draft.steps[index]) return false;
+  if (!el<HTMLFormElement>('pattern-form').reportValidity()) return false;
+  const wasDirty = dirty;
+  draft = readDraft();
+  const [step] = draft.steps.splice(from, 1);
+  draft.steps.splice(index, 0, step!);
+  editingStep = index;
+  dirty = true;
+  renderEditor();
+  stepUndo = {index, from, wasDirty};
+  button('undo-copy').textContent = '撤销移动';
+  button('undo-copy').hidden = false;
+  el('copy-state').textContent = '第 ' + (from+1) + ' 步已移到第 ' + (index+1) + ' 步';
+  return true;
+}
+select('move-step').onchange = () => {
+  const target = select('move-step');
+  if (target.value !== '') reorderStep(editingStep, Number(target.value));
+  target.value = '';
+};
 el('steps').addEventListener('keydown', event => {
-  if (event.key !== 'Enter' || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
-      event.isComposing || !(event.target instanceof HTMLInputElement)) return;
-  event.preventDefault();
+  if (event.ctrlKey || event.metaKey || event.isComposing || !(event.target instanceof HTMLInputElement)) return;
   const field = event.target;
   const column = field.parentElement?.querySelector('input') === field ? 0 : 1;
+  if (event.altKey && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    event.preventDefault();
+    if (!event.repeat && reorderStep(editingStep, editingStep + (event.key === 'ArrowUp' ? -1 : 1))) {
+      el('steps').children[editingStep]?.querySelectorAll('input')[column]?.focus();
+    }
+    return;
+  }
+  if (event.key !== 'Enter' || !event.shiftKey || event.altKey) return;
+  event.preventDefault();
   const count = draft.steps.length;
   if (!event.repeat) button('copy-step').click();
   if (draft.steps.length > count) el('steps').children[editingStep]?.querySelectorAll('input')[column]?.focus();
@@ -271,22 +308,24 @@ button('copy-step').onclick = () => {
   editingStep = index;
   dirty = true;
   renderEditor();
-  copiedStep = { index, wasDirty };
+  stepUndo = { index, wasDirty };
+  button('undo-copy').textContent = '撤销复制';
   button('undo-copy').hidden = false;
   el('copy-state').textContent = '已插入第 ' + (index + 1) + ' 步';
   moveSelection(0);
   if (button('copy-step').disabled) button('undo-copy').focus({preventScroll:true});
 };
 button('undo-copy').onclick = () => {
-  if (busy || !copiedStep) return;
-  const { index, wasDirty } = copiedStep;
-  draft.steps.splice(index, 1);
-  editingStep = index - 1;
+  if (busy || !stepUndo) return;
+  const { index, from, wasDirty } = stepUndo;
+  const [step] = draft.steps.splice(index, 1);
+  if (from !== undefined) draft.steps.splice(from, 0, step!);
+  editingStep = from ?? index - 1;
   dirty = wasDirty;
   renderEditor();
   moveSelection(0);
-  el('copy-state').textContent = '已撤销复制';
-  button('copy-step').focus({preventScroll:true});
+  el('copy-state').textContent = from === undefined ? '已撤销复制' : '已撤销移动';
+  el(from === undefined ? 'copy-step' : 'move-step').focus({preventScroll:true});
 };
 button('earlier-step').onclick = () => moveSelection(-1);
 button('later-step').onclick = () => moveSelection(1);
@@ -361,7 +400,7 @@ button('restore-time').addEventListener('click', () => {
   notify('已恢复调整前的时长。');
 });
 function renderEditor(keepTiming = false): void {
-  forgetCopy();
+  forgetStepUndo();
   if (!keepTiming) clearTimingUndo();
   else button('restore-time').disabled = false;
   input('pattern-name').value = draft.name; input('pattern-cycles').value = String(draft.cycles);
@@ -380,10 +419,15 @@ function renderEditor(keepTiming = false): void {
       target.setAttribute('aria-label', `第 ${index + 1} 步${operation === 'up' ? '上移' : operation === 'down' ? '下移' : '删除'}`);
       target.disabled = operation === 'up' ? index === 0 : operation === 'down' ? index === draft.steps.length - 1 : draft.steps.length === 1;
       target.addEventListener('click', () => {
-        draft = readDraft();
-        if (operation === 'remove') draft.steps.splice(index, 1);
-        else { const next = index + (operation === 'up' ? -1 : 1); editingStep = next; [draft.steps[index], draft.steps[next]] = [draft.steps[next]!, draft.steps[index]!]; }
-        dirty = true; renderEditor();
+        if (busy) return;
+        const next = operation === 'remove' ? Math.min(index, draft.steps.length - 2) : index + (operation === 'up' ? -1 : 1);
+        if (operation === 'remove') {
+          draft = readDraft();
+          draft.steps.splice(index, 1);
+          editingStep = next;
+          dirty = true;
+          renderEditor();
+        } else if (!reorderStep(index, next)) return;
         const row = el('steps').children[editingStep]!;
         const moved = row.querySelectorAll('button')[operation === 'up' ? 0 : 1];
         if (operation !== 'remove' && moved && !moved.disabled) moved.focus();
@@ -494,7 +538,7 @@ el<HTMLFormElement>('pattern-form').addEventListener('submit', event => {
     const before = new Set(library?.data.patterns.map(item => item.id)); const savedDraft = structuredClone(readDraft());
     const result = await request('/api/library/save', { revision: draftRevision, pattern: savedDraft }, false);
     if (!result.library) throw new Error('没有收到保存结果。');
-    forgetCopy(); dirty = false; acceptLibrary(result.library); if (result.state) state = result.state;
+    forgetStepUndo(); dirty = false; acceptLibrary(result.library); if (result.state) state = result.state;
     const saved = result.library.data.patterns.find(item => savedDraft.id ? item.id === savedDraft.id : !before.has(item.id));
     if (saved) { loadPattern(saved); select('patterns').value = saved.id; select('play-pattern').value = saved.id; }
   }, '模式已保存到本机文件。');

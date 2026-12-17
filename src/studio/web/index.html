@@ -94,7 +94,7 @@ SOFTWARE.
             </div>
             <label>强度 <span id="strength-readout"></span><input id="edit-strength" type="range" min="0" max="100" step="1"></label>
             <label>时长 <span id="length-readout"></span><input id="edit-length" type="range" min="0.1" max="30" step="0.001"></label>
-            <div class="step-copy-tools"><button type="button" id="copy-step" title="在当前步骤后插入副本，编辑步骤时也可按 Shift + Enter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v8a1 1 0 0 0 1 1h1"/></svg>复制这步</button><button type="button" hidden id="undo-copy">撤销复制</button><span role="status" id="copy-state"></span></div>
+            <div class="step-copy-tools"><select id="move-step" aria-label="移动当前步骤到指定位置" title="也可在步骤数值框按 Alt 加上下方向键"><option value="">移动到…</option></select><button type="button" id="copy-step" title="在当前步骤后插入副本，编辑步骤时也可按 Shift + Enter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v8a1 1 0 0 0 1 1h1"/></svg>复制这步</button><button type="button" hidden id="undo-copy">撤销复制</button><span role="status" id="copy-state"></span></div>
           </div>
           <div class="timeline-caption"><span>宽度代表时长</span><span>高度代表强度</span></div>
           <p class="hint">强度为 0 表示停顿。每步 0.1–30 秒，最多 64 步，合计不超过 10 分钟。</p>

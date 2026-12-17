@@ -123,6 +123,16 @@ try {
   assert.equal(await page.locator('#steps .step-row').count(), 2);
   assert.equal(app.store.snapshot().revision, beforeCopy);
   scenarios.push('copy-current-step-and-undo-stays-in-draft');
+  const levels = () => page.locator('#steps .step-row input:first-of-type').evaluateAll(
+    fields => fields.map(field => (field as HTMLInputElement).value));
+  const originalLevels = await levels();
+  await page.locator('#steps .step-row').first().locator('input').last().press('Alt+ArrowDown');
+  assert.deepEqual(await levels(), [...originalLevels].reverse());
+  assert.equal(await page.locator('#steps input:focus').getAttribute('aria-label'), '第 2 步时长（秒）');
+  await page.locator('#undo-copy').click();
+  assert.deepEqual(await levels(), originalLevels);
+  assert.equal(app.store.snapshot().revision, beforeCopy);
+  scenarios.push('move-step-and-undo-stays-in-draft');
   await page.getByRole('button', { name: '添加步骤', exact: true }).click(); await page.getByRole('button', { name: '第 3 步删除', exact: true }).click();
   const appleDownload = page.waitForEvent('download');
   await page.getByRole('button', {name:'导出 Apple 触感文件',exact:true}).click();
