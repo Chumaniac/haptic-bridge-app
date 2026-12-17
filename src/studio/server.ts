@@ -23,9 +23,17 @@ export async function createStudio(options: { file: string; webRoot?: URL; sessi
   const sessions = new Map<string, Session>();
   let port = 0; let closing = false; let pending = 0;
   const counts = { rejected: 0, requests: 0 };
-  const cleanup = setInterval(() => {
-    for (const [key, session] of sessions) if (session.expires <= Date.now() || Date.now() - session.lastUse > 30000) { core.expire(key); sessions.delete(key); }
-  }, 250);
+  function expireIfNeeded(session: Session): boolean {
+    const now = Date.now();
+    if (session.expires > now && now - session.lastUse < 30_000) return false;
+    core.expire(session.id);
+    sessions.delete(session.id);
+    return true;
+  }
+  function sweepSessions(): void {
+    for (const session of sessions.values()) expireIfNeeded(session);
+  }
+  const cleanup = setInterval(sweepSessions, 250);
   cleanup.unref();
   function json(res: ServerResponse, data: unknown, status = 200): void {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data));
@@ -37,11 +45,8 @@ export async function createStudio(options: { file: string; webRoot?: URL; sessi
   function sessionFor(req: IncomingMessage, emergency = false): Session {
     const id = req.headers['x-studio-session'];
     const session = typeof id === 'string' ? sessions.get(id) : undefined;
-    requireCondition(session && session.browser === browserFor(req), 'SESSION', '会话已过期，请点击“重新连接本地服务”。', 401);
-    if (session.expires <= Date.now()) {
-      core.expire(session.id); sessions.delete(session.id);
-      throw new AppError('SESSION', '会话已过期，请点击“重新连接本地服务”。', 401);
-    }
+    requireCondition(session && session.browser === browserFor(req) && !expireIfNeeded(session),
+      'SESSION', '会话已过期，请点击“重新连接本地服务”。', 401);
     if (Date.now() - session.windowStart >= 10000) { session.requests = 0; session.windowStart = Date.now(); }
     if (!emergency) requireCondition(++session.requests <= 160, 'RATE_LIMIT', '操作过于频繁，请稍后再试。', 429);
     session.lastUse = Date.now();
@@ -87,7 +92,7 @@ export async function createStudio(options: { file: string; webRoot?: URL; sessi
       let session: Session | undefined;
       try { session = sessionFor(req); } catch (error) { if (!(error instanceof AppError && error.code === 'SESSION')) throw error; }
       if (!session) {
-        for (const [key, previous] of sessions) if (previous.expires <= Date.now() || Date.now() - previous.lastUse > 30000) { core.expire(key); sessions.delete(key); }
+        sweepSessions();
         requireCondition(sessions.size < 16, 'SESSION_LIMIT', '本地窗口数量已达上限。请关闭闲置窗口后稍后再试。', 429);
         session = { id: randomBytes(32).toString('hex'), browser: browserFor(req) ?? randomBytes(32).toString('hex'), csrf: randomBytes(32).toString('hex'), expires: Date.now() + (options.sessionMs ?? 7200000), lastUse: Date.now(), windowStart: Date.now(), requests: 0 };
         sessions.set(session.id, session);
@@ -129,7 +134,8 @@ export async function createStudio(options: { file: string; webRoot?: URL; sessi
         try {
           const input = await body(req);
           // An expired session cannot complete a slow upload and acquire or retain control.
-          requireCondition(session.expires > Date.now(), 'SESSION', '会话已过期，请重新连接本地服务。', 401);
+          requireCondition(sessions.get(session.id) === session && !expireIfNeeded(session),
+            'SESSION', '会话已过期，请重新连接本地服务。', 401);
           switch (url.pathname) {
             case '/api/control': {
               const { action } = z.strictObject({ action: z.enum(['claim', 'release']) }).parse(input);

@@ -28,12 +28,16 @@ export class Hub {
   private diagnosticLease: symbol | null = null;
   private disconnectTask: Promise<void> | null = null;
   private heartbeatTimeout: number;
-  constructor(factory: (mode: Mode) => DeviceAdapter, options: { heartbeatTimeout?: number; interval?: number } = {}) {
+  private readonly isSessionActive: (id: string) => boolean;
+  constructor(factory: (mode: Mode) => DeviceAdapter, options: { heartbeatTimeout?: number; interval?: number; isSessionActive?: (id: string) => boolean } = {}) {
     this.factory = factory;
     this.dispatcher = new Dispatcher(options.interval ?? 100);
     this.heartbeatTimeout = options.heartbeatTimeout ?? 6500;
+    this.isSessionActive = options.isSessionActive ?? (() => true);
     this.watchdog = setInterval(() => {
-      if (this.owner && this.phase === 'ready' && performance.now() - this.lastHeartbeat > this.heartbeatTimeout && !this.watchdogBusy) {
+      if (!this.owner || this.watchdogBusy) return;
+      const heartbeatExpired = this.phase === 'ready' && performance.now() - this.lastHeartbeat > this.heartbeatTimeout;
+      if (!this.isSessionActive(this.owner) || heartbeatExpired) {
         this.watchdogBusy = true;
         void this.disconnect().finally(() => { this.watchdogBusy = false; });
       }
@@ -136,14 +140,16 @@ export class Hub {
     const generation = this.generation;
     try {
       return await this.dispatcher.submit(command.id, command.feature, async () => {
+        requireCondition(this.isSessionActive(requester), 'SESSION', '会话已过期，请重新连接。', 401);
         requireCondition(generation === this.generation && this.devices.get(command.id) === device && device.armed && device.epoch === command.epoch,
           'STALE', '连接或控制权限已变化。', 409);
         device.receipt = 'sending'; this.publish();
         await adapter.vibrate(command.id, command.feature, command.value);
         if (device.epoch === command.epoch) { device.values[String(command.feature)] = command.value; device.receipt = 'sent'; this.publish(); }
       });
-    } catch {
+    } catch (error) {
       if (this.devices.get(command.id) === device) await this.stopDevice(command.id);
+      if (error instanceof AppError && error.code === 'SESSION') throw error;
       throw new AppError('OUTPUT_UNCONFIRMED', '操作未确认，已请求停止；请检查设备。', 503);
     }
   }

@@ -12,6 +12,12 @@ import { readCatalog, vendorPlan } from '../catalog.ts';
 import { Diagnostics } from '../diagnostics.ts';
 
 interface Session { id: string; csrf: string; expires: number; windowStart: number; requests: number }
+function isSessionActive(session: Session | undefined): session is Session {
+  return session !== undefined && session.expires > Date.now();
+}
+function assertActiveSession(session: Session | undefined): asserts session is Session {
+  requireCondition(isSessionActive(session), 'SESSION', '请刷新页面重新建立本地会话。', 401);
+}
 const idSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 const deviceBody = z.strictObject({ id: idSchema });
 const outputBody = z.strictObject({ id: idSchema, feature: z.number().int().min(0).max(2147483647),
@@ -19,14 +25,17 @@ const outputBody = z.strictObject({ id: idSchema, feature: z.number().int().min(
 
 export function createApp(options: { factory?: (mode: Mode) => DeviceAdapter; endpoint?: string; heartbeatTimeout?: number; webRoot?: URL } = {}) {
   const factory = options.factory ?? (mode => mode === 'demo' ? new DemoAdapter() : new IntifaceAdapter(options.endpoint));
-  const hub = new Hub(factory, options.heartbeatTimeout === undefined ? {} : { heartbeatTimeout: options.heartbeatTimeout });
+  const sessions = new Map<string, Session>();
+  const hub = new Hub(factory, {
+    ...(options.heartbeatTimeout === undefined ? {} : { heartbeatTimeout: options.heartbeatTimeout }),
+    isSessionActive: id => isSessionActive(sessions.get(id)),
+  });
   const catalog = readCatalog();
   const diagnostics = new Diagnostics(hub, catalog);
-  const sessions = new Map<string, Session>();
   const streams = new Set<ServerResponse>();
   let port = 0;
   let closing = false;
-  const cleanup = setInterval(() => { for (const [key, session] of sessions) if (session.expires < Date.now()) sessions.delete(key); }, 60000);
+  const cleanup = setInterval(() => { for (const [key, session] of sessions) if (!isSessionActive(session)) sessions.delete(key); }, 60000);
   cleanup.unref();
 
   function headers(res: ServerResponse): void {
@@ -42,7 +51,7 @@ export function createApp(options: { factory?: (mode: Mode) => DeviceAdapter; en
   function getSession(req: IncomingMessage): Session {
     const id = req.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith('hb_session='))?.slice(11);
     const session = id ? sessions.get(id) : undefined;
-    requireCondition(session && session.expires > Date.now(), 'SESSION', '请刷新页面重新建立本地会话。', 401);
+    assertActiveSession(session);
     if (Date.now() - session.windowStart > 10000) { session.windowStart = Date.now(); session.requests = 0; }
     requireCondition(++session.requests <= 300, 'RATE_LIMIT', '操作过于频繁，请稍后再试。', 429);
     return session;
@@ -80,7 +89,7 @@ export function createApp(options: { factory?: (mode: Mode) => DeviceAdapter; en
       try { session = getSession(req); }
       catch (error) { if (!(error instanceof AppError && error.code === 'SESSION')) throw error; }
       if (!session) {
-        for (const [key, old] of sessions) if (old.expires < Date.now()) sessions.delete(key);
+        for (const [key, old] of sessions) if (!isSessionActive(old)) sessions.delete(key);
         requireCondition(sessions.size < 16, 'SESSION_LIMIT', '本地窗口数量已达上限。', 429);
         session = { id: randomBytes(32).toString('hex'), csrf: randomBytes(32).toString('hex'), expires: Date.now() + 7200000, windowStart: Date.now(), requests: 0 };
         sessions.set(session.id, session);
@@ -104,13 +113,13 @@ export function createApp(options: { factory?: (mode: Mode) => DeviceAdapter; en
           streams.add(res);
           const send = () => {
             if (res.destroyed || res.writableEnded) return;
-            if (session.expires < Date.now() || res.writableLength > 65536) { res.end(); return; }
+            if (!isSessionActive(session) || res.writableLength > 65536) { res.end(); return; }
             res.write(`data: ${JSON.stringify(hub.snapshot(session.id))}\n\n`);
           };
           const unsubscribe = hub.subscribe(send);
           const ping = setInterval(() => {
             if (res.destroyed || res.writableEnded) return;
-            if (session.expires < Date.now()) res.end(); else res.write(': keepalive\n\n');
+            if (!isSessionActive(session)) res.end(); else res.write(': keepalive\n\n');
           }, 15000);
           ping.unref();
           res.on('close', () => { unsubscribe(); clearInterval(ping); streams.delete(res); });
@@ -123,6 +132,7 @@ export function createApp(options: { factory?: (mode: Mode) => DeviceAdapter; en
         requireCondition(typeof token === 'string' && /^[a-f0-9]{64}$/.test(token) && timingSafeEqual(Buffer.from(token), Buffer.from(session.csrf)),
           'CSRF', '会话校验失败，请刷新页面。', 403);
         const input = await body(req);
+        assertActiveSession(session);
         switch (url.pathname) {
           case '/api/connect': await hub.connect(session.id, z.strictObject({ mode: z.enum(['demo', 'intiface']) }).parse(input).mode); break;
           case '/api/disconnect': z.strictObject({}).parse(input); await hub.disconnect(session.id); break;

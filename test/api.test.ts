@@ -43,6 +43,30 @@ test('local API enforces host, origin, session, CSRF, body bounds, ownership and
   const stopped = await (await alice.get('state')).json(); assert.ok(stopped.devices.every((device: any) => !device.armed && device.receipt === 'stopped'));
   assert.equal((await alice.post('disconnect')).status, 200);
 });
+test('an expired HTTP session releases its simulated device before the heartbeat deadline', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const app = createApp({ heartbeatTimeout: 60_000 });
+  const url = await app.listen(0);
+  t.after(() => app.close());
+  const owner = await browser(url);
+  assert.equal((await owner.post('connect', { mode: 'demo' })).status, 200);
+  assert.equal((await owner.post('arm', { id: 'demo-a' })).status, 200);
+
+  t.mock.timers.setTime(Date.now() + 7_200_000);
+  assert.equal((await owner.get('state')).status, 401);
+  const observer = await browser(url);
+  const deadline = performance.now() + 1800;
+  let state = await (await observer.get('state')).json();
+  while (state.devices.length && performance.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 35));
+    state = await (await observer.get('state')).json();
+  }
+  assert.deepEqual(state.devices, []);
+  assert.equal((await observer.post('connect', { mode: 'demo' })).status, 200);
+  state = await (await observer.get('state')).json();
+  assert.ok(state.devices.every((device: { armed: boolean }) => !device.armed));
+});
+
 test('production adapter talks to a real WebSocket fixture using v4 handshake, feature indices, scaling and StopCmd', async t => {
   const engine = await fakeEngine();
   const app = createApp({ factory: () => new IntifaceAdapter(engine.url) });

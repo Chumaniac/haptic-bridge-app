@@ -104,3 +104,28 @@ test('guest capacity cannot displace the active connection owner', async t => {
   const response = await owner.get('state'); const state = await response.json();
   assert.equal(response.status, 200); assert.equal(state.canControl, true); assert.equal(state.phase, 'ready');
 });
+
+test('queued commands cannot reach the adapter after session expiry', async t => {
+  const pending = gate();
+  class DelayedDemo extends DemoAdapter {
+    override async vibrate(id: string, feature: number, value: number) {
+      await super.vibrate(id, feature, value);
+      await pending.promise;
+    }
+  }
+  let active = true;
+  const adapter = new DelayedDemo();
+  const hub = new Hub(() => adapter, { interval: 0, isSessionActive: () => active });
+  t.after(() => hub.close());
+  await hub.connect('owner', 'demo');
+  await hub.arm('owner', 'demo-a');
+  const command = { id: 'demo-a', feature: 0, value: 0.1, epoch: hub.snapshot().devices[0]!.epoch };
+  const first = hub.output('owner', { ...command, seq: 1 });
+  const next = hub.output('owner', { ...command, seq: 2 });
+  active = false;
+  pending.release();
+  assert.equal(await first, 'sent');
+  await assert.rejects(next, { code: 'SESSION', status: 401 });
+  assert.equal(adapter.calls.filter(call => call.action === 'vibrate').length, 1);
+  assert.equal(hub.snapshot().devices[0]!.armed, false);
+});

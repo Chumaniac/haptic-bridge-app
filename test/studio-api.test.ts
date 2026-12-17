@@ -146,3 +146,17 @@ test('unchanged library can be omitted, but stale and legacy clients receive the
     assert.equal((await send('1')).library, undefined);
   } finally { await f.close(); }
 });
+
+test('idle Studio session cannot reclaim control between cleanup ticks', async t => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const f = await fixture({ sessionMs: 120_000 });
+  try {
+    const a = await f.client();
+    assert.equal((await a.post('/api/control', { action: 'claim' })).status, 200);
+    t.mock.timers.setTime(Date.now() + 30_000);
+    assert.equal((await a.post('/api/device', { id: 'virtual-one', action: 'connect' })).status, 401);
+    assert.equal(f.app.core.snapshot('observer').control.busy, false);
+    const b = await f.client();
+    assert.equal((await b.post('/api/control', { action: 'claim' })).status, 200);
+  } finally { await f.close(); }
+});
