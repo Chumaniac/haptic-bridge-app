@@ -226,3 +226,43 @@ body:has(#history-heading:target) nav a[href="#history-heading"] { background:co
  .topbar nav a {min-height:40px;white-space:nowrap}
  html {scroll-padding-top:152px}
 }
+
+.step-copy-tools {display:flex;align-items:center;gap:12px;flex-wrap:wrap;grid-column:1/-1;font-size:13px}
+.step-copy-tools button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 14px;font-size:14px}
+.step-copy-tools [hidden] {display:none}
+@media(max-width:680px){.step-copy-tools button{min-height:44px}}
+
+#editor .step-copy-tools button {background:#373b36;color:#f7f8f3;border:0}
+#editor .step-copy-tools button:enabled:hover {background:#50544e}
+#editor .step-copy-tools {color:#d9dfd8}
+@media(prefers-reduced-motion:no-preference) {
+ #editor .timeline > span {transition:background-color 180ms, box-shadow 180ms}
+ #editor .step-row[data-selected] {animation:step-picked 190ms ease-out}
+ @keyframes step-picked {from{translate:0 3px;opacity:.7}}
+}
+
+/* Press feedback stays local to the control. No permanent animation layers. */
+@media (hover:hover) {
+ body :is(#copy-step,button.primary,.editor-actions button):not(:disabled,[aria-disabled=true]):hover {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 2px 4px rgb(0 0 0 / .12);
+ }
+}
+body :is(#copy-step,button.primary,.editor-actions button):not(:disabled,[aria-disabled=true]):active {
+ box-shadow: inset 0 1px 3px rgb(0 0 0 / .2);
+}
+body :is(button,[role=button],a):focus-visible {outline-offset:3px}
+body :is(button,[role=button])[aria-busy=true] {cursor:progress}
+@media (prefers-reduced-motion:no-preference) {
+ body :is(button, [role=button], #copy-step,button.primary,.editor-actions button) {
+  transition: background-color 160ms, color 160ms, border-color 160ms, box-shadow 180ms, opacity 160ms, scale 200ms cubic-bezier(.2,.85,.32,1.2);
+ }
+ body :is(button, [role=button], #copy-step,button.primary,.editor-actions button):not(:disabled,[aria-disabled=true]):active {
+  scale:.98; transition-duration:75ms;
+ }
+ @keyframes reveal-surface {from{opacity:.5;translate:0 5px}}
+ body :is(#notice,#error,.step-copy-tools button:not([hidden]) + #copy-state:not(:empty),dialog[open]):not([hidden]) {animation:reveal-surface 200ms cubic-bezier(.18,.78,.25,1)}
+}
+@media (prefers-reduced-motion:reduce) {
+ body :is(button, [role=button], #copy-step,button.primary,.editor-actions button) {transition:none}
+ body :is(button, [role=button], #copy-step,button.primary,.editor-actions button):not(:disabled,[aria-disabled=true]):active {scale:1}
+}

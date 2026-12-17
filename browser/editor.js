@@ -24,6 +24,8 @@ function field(parent, text, value, min, max) {
   return input;
 }
 const addStep = document.querySelector('#insert-step');
+const copyStep = document.querySelector('#copy-step');
+const copyState = document.querySelector('#copy-state');
 const steps = [];
 const jumpSteps = document.querySelector('#jump-steps');
 const segment = document.querySelector('#segment');
@@ -140,7 +142,8 @@ function updateRows() {
     remove.setAttribute('aria-label','移除步骤 ' + (index + 1));
     remove.disabled = steps.length === 1;
   });
-  addStep.disabled = steps.length >= 64;
+  addStep.disabled = copyStep.disabled = steps.length >= 64;
+  copyState.textContent = '';
   document.querySelector('#step-count').textContent = steps.length + ' 步，最多 64 步';
 }
 preset.steps.forEach(addRow);
@@ -162,7 +165,7 @@ const redoButton = document.querySelector('#redo-edit');
 const undo = [], redo = [];
 let beforeFocus = null;
 function snapshot() {
-  return {name:patternName.value, cycles:cyclesInput.value,
+  return {name:patternName.value, cycles:cyclesInput.value, selected,
     steps:steps.map(({level,time})=>({value:level.value,durationMs:time.value}))};
 }
 function updateHistory() {
@@ -189,6 +192,7 @@ function restore(from, to) {
   steps.length = 0;
   list.replaceChildren();
   saved.steps.forEach(addRow);
+  selected = saved.selected;
   editorDirty = true;
   beforeFocus = null;
   updateRows();
@@ -198,6 +202,37 @@ function restore(from, to) {
 }
 undoButton.onclick = () => restore(undo, redo);
 redoButton.onclick = () => restore(redo, undo);
+form.addEventListener('input', () => { copyState.textContent = ''; });
+list.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
+      event.isComposing || !(event.target instanceof HTMLInputElement)) return;
+  event.preventDefault();
+  const time = event.target === steps[selected].time;
+  const count = steps.length;
+  if (!event.repeat) copyStep.click();
+  if (steps.length > count) (time ? steps[selected].time : steps[selected].level).focus();
+});
+copyStep.onclick = () => {
+  if (steps.length >= 64 || !form.reportValidity()) return;
+  const {draft,cycles} = readDraft();
+  const index = selected + 1;
+  draft.splice(index,0,{...draft[selected]});
+  try { validatedPeriod(draft, cycles); }
+  catch (error) { copyState.textContent = error.message; return; }
+  recordEdit();
+  addRow(draft[index]);
+  const copy = steps.pop();
+  steps.splice(index,0,copy);
+  steps[selected].row.after(copy.row);
+  selected = index;
+  updateRows();
+  editorDirty = true;
+  refresh(true);
+  selectStep(index);
+  status.textContent = '';
+  copyState.textContent = '已插入第 ' + (index+1) + ' 步，可撤销';
+  if (copyStep.disabled) undoButton.focus({preventScroll:true});
+};
 addStep.addEventListener('click', () => {
   if (steps.length >= 64) return;
   recordEdit();

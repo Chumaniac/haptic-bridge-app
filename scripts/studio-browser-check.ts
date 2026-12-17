@@ -114,6 +114,15 @@ try {
   await page.getByRole('spinbutton', { name: '第 2 步时长（秒）', exact: true }).fill('0.5');
   await page.getByRole('button', { name: '第 2 步上移', exact: true }).click();
   assert.equal(await page.getByRole('spinbutton', { name: '第 1 步强度', exact: true }).inputValue(), '45');
+  const beforeCopy = app.store.snapshot().revision;
+  await page.getByRole('spinbutton', { name: '第 1 步强度', exact: true }).press('Shift+Enter');
+  assert.equal(await page.locator('#steps .step-row').count(), 3);
+  assert.equal(await page.locator('#steps input:focus').getAttribute('aria-label'), '第 2 步强度');
+  assert.equal(await page.locator('#steps input:focus').inputValue(), '45');
+  await page.locator('#undo-copy').click();
+  assert.equal(await page.locator('#steps .step-row').count(), 2);
+  assert.equal(app.store.snapshot().revision, beforeCopy);
+  scenarios.push('copy-current-step-and-undo-stays-in-draft');
   await page.getByRole('button', { name: '添加步骤', exact: true }).click(); await page.getByRole('button', { name: '第 3 步删除', exact: true }).click();
   const appleDownload = page.waitForEvent('download');
   await page.getByRole('button', {name:'导出 Apple 触感文件',exact:true}).click();
