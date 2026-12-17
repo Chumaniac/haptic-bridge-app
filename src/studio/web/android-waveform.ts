@@ -1,6 +1,15 @@
 import type { Library } from '../schema.ts';
 type Step = {value: number; durationMs: number};
 
+export function mergeSteps(left: Step, right: Step): Step {
+  if (left.value !== right.value) throw Error('两步强度不同，无法合并。');
+  const durationMs = left.durationMs + right.durationMs;
+  if (![left.durationMs, right.durationMs].every(ms => Number.isInteger(ms) && ms >= 100) || durationMs > 30000) {
+    throw Error('每步至少 100 毫秒，合并后不能超过 30 秒。');
+  }
+  return {value: left.value, durationMs};
+}
+
 export function splitStep(step: Step): [Step, Step] {
   const { durationMs } = step;
   if (!Number.isInteger(durationMs) || durationMs < 200 || durationMs > 30000) {

@@ -1,4 +1,4 @@
-import { splitStep, retimeSteps, androidWaveform, appleHapticPattern, trailingPauseMs, copyName } from './android-waveform.ts';
+import { mergeSteps, splitStep, retimeSteps, androidWaveform, appleHapticPattern, trailingPauseMs, copyName } from './android-waveform.ts';
 import type { StudioState } from '../core.ts';
 import type { Persisted, PatternDraft, Library, Pattern } from '../schema.ts';
 
@@ -225,6 +225,7 @@ function inspectStep(index: number): void {
   timeline.children[editingStep]?.setAttribute('data-selected', '');
   el('editing-step').textContent = '第 ' + (editingStep + 1) + ' 步';
   button('earlier-step').disabled = editingStep === 0;
+  button('merge-step').disabled = editingStep === 0;
   button('later-step').disabled = editingStep === rows.length - 1;
   const fields = row.querySelectorAll('input');
   for (const [position, id, unit] of [[0,'strength','%'], [1,'length',' 秒']] as const) {
@@ -243,8 +244,11 @@ function moveSelection(direction: number): void {
   const bar = chart.children[editingStep] as HTMLElement | undefined;
   if (bar && chart.scrollWidth > chart.clientWidth) bar.scrollIntoView({block:'nearest',inline:'nearest'});
 }
-// Copies, splits and moves stay local. An edit, save or rerender invalidates the one-step undo.
-let stepUndo: { index: number; from?: number; originalMs?: number; wasDirty: boolean } | null = null;
+// Keep one bounded snapshot (at most 64 steps). Edits replace whole steps or invalidate undo.
+function snapshotSteps(label: string, control: string) {
+  return {label, control, steps: draft.steps.slice(), selected: editingStep, wasDirty: dirty};
+}
+let stepUndo: ReturnType<typeof snapshotSteps> | null = null;
 function forgetStepUndo(): void {
   stepUndo = null;
   button('undo-copy').hidden = true;
@@ -256,14 +260,14 @@ el('pattern-form').addEventListener('input', event => {
 function reorderStep(from: number, index: number): boolean {
   if (busy || from === index || !draft.steps[from] || !draft.steps[index]) return false;
   if (!el<HTMLFormElement>('pattern-form').reportValidity()) return false;
-  const wasDirty = dirty;
+  const previous = snapshotSteps('移动','move-step');
   draft = readDraft();
   const [step] = draft.steps.splice(from, 1);
   draft.steps.splice(index, 0, step!);
   editingStep = index;
   dirty = true;
   renderEditor();
-  stepUndo = {index, from, wasDirty};
+  stepUndo = previous;
   button('undo-copy').textContent = '撤销移动';
   button('undo-copy').hidden = false;
   el('copy-state').textContent = '第 ' + (from+1) + ' 步已移到第 ' + (index+1) + ' 步';
@@ -304,7 +308,7 @@ function insertStep(split: boolean): void {
     return;
   }
   const index = editingStep + 1;
-  const wasDirty = dirty;
+  const previous = split ? snapshotSteps('拆分','split-step') : snapshotSteps('复制','copy-step');
   if (split) {
     try { current.steps.splice(editingStep, 1, ...splitStep(original)); }
     catch (error) { el('copy-state').textContent = (error as Error).message; return; }
@@ -313,25 +317,42 @@ function insertStep(split: boolean): void {
   editingStep = index;
   dirty = true;
   renderEditor();
-  stepUndo = split ? { index, wasDirty, originalMs:original.durationMs } : { index, wasDirty };
+  stepUndo = previous;
   button('undo-copy').textContent = split ? '撤销拆分' : '撤销复制';
   button('undo-copy').hidden = false;
   el('copy-state').textContent = split ? '已拆成 ' + current.steps[index-1]!.durationMs + ' 和 ' + current.steps[index]!.durationMs + ' 毫秒' : '已插入第 ' + (index + 1) + ' 步';
   moveSelection(0);
   if (button('copy-step').disabled) button('undo-copy').focus({preventScroll:true});
 }
+button('merge-step').onclick = () => {
+  if (busy || editingStep === 0 || !el<HTMLFormElement>('pattern-form').reportValidity()) return;
+  const current = readDraft();
+  const previous = snapshotSteps('合并','merge-step');
+  try {
+    const merged = mergeSteps(current.steps[editingStep-1]!, current.steps[editingStep]!);
+    current.steps.splice(editingStep-1, 2, merged);
+  } catch (error) { el('copy-state').textContent = (error as Error).message; return; }
+  draft = current;
+  editingStep--;
+  dirty = true;
+  renderEditor();
+  stepUndo = previous;
+  button('undo-copy').textContent = '撤销合并';
+  button('undo-copy').hidden = false;
+  el('copy-state').textContent = '已合并为 ' + current.steps[editingStep]!.durationMs + ' 毫秒';
+  moveSelection(0);
+  button('undo-copy').focus({preventScroll:true});
+};
 button('undo-copy').onclick = () => {
   if (busy || !stepUndo) return;
-  const { index, from, originalMs, wasDirty } = stepUndo;
-  const [step] = draft.steps.splice(index, 1);
-  if (from !== undefined) draft.steps.splice(from, 0, step!);
-  if (originalMs !== undefined) draft.steps[index - 1]!.durationMs = originalMs;
-  editingStep = from ?? index - 1;
+  const { steps, selected, label, control, wasDirty } = stepUndo;
+  draft.steps = steps;
+  editingStep = selected;
   dirty = wasDirty;
   renderEditor();
   moveSelection(0);
-  el('copy-state').textContent = originalMs !== undefined ? '已撤销拆分' : from === undefined ? '已撤销复制' : '已撤销移动';
-  el(originalMs !== undefined ? 'split-step' : from === undefined ? 'copy-step' : 'move-step').focus({preventScroll:true});
+  el('copy-state').textContent = '已撤销' + label;
+  el(control).focus({preventScroll:true});
 };
 button('earlier-step').onclick = () => moveSelection(-1);
 button('later-step').onclick = () => moveSelection(1);

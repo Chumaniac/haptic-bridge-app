@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { splitStep, retimeSteps, playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
+import { mergeSteps, splitStep, retimeSteps, playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
 
 test('AHAP skips silent events but preserves each start time across cycles', () => {
   const steps = [
@@ -114,4 +114,14 @@ test('split keeps odd milliseconds, amplitude and pauses without changing its so
   assert.equal(b.value,43);
   assert.deepEqual(splitStep({value:0,durationMs:200}),[{value:0,durationMs:100},{value:0,durationMs:100}]);
   for(const durationMs of [199,100,200.5,NaN,30001])assert.throws(()=>splitStep({value:0,durationMs}));
+});
+
+test('join only adjacent steps with the same strength and valid duration',()=>{
+ const left={value:37,durationMs:250},right={value:37,durationMs:251};
+ assert.deepEqual(mergeSteps(left,right),{value:37,durationMs:501});
+ assert.equal(left.durationMs,250);
+ assert.equal(right.durationMs,251);
+ assert.equal(mergeSteps({value:0,durationMs:100},{value:0,durationMs:29900}).durationMs,30000);
+ assert.throws(()=>mergeSteps(left,{...right,value:38}),/强度/);
+ for(const durationMs of [NaN,99,100.1,29751])assert.throws(()=>mergeSteps(left,{...right,durationMs}));
 });
