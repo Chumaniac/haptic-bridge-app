@@ -39,6 +39,7 @@
   <button type="button" id="copy-pattern">复制当前</button>
   <button type="button" id="remove-pattern" disabled>移除</button>
 </div>
-<p class="step-hint">强度设为 0 就是停顿。1,000 毫秒等于 1 秒。</p><div class="step-tools"><span id="step-count" role="status"></span><div class="edit-actions"><button type="button" id="undo-edit" aria-keyshortcuts="Control+z Meta+z" disabled>撤销</button><button type="button" id="redo-edit" aria-keyshortcuts="Control+Shift+z Meta+Shift+z" disabled>重做</button><button type="button" id="insert-step">＋ 添加步骤</button></div></div>
+<p class="step-hint">强度设为 0 就是停顿。1,000 毫秒等于 1 秒。</p><div class="tempo-tools" role="group" aria-label="调整所有步骤和停顿的时长">
+            <span>整段时长</span><button type="button" id="shorten">缩短 20%</button><button type="button" id="lengthen">延长 20%</button></div><div class="step-tools"><span id="step-count" role="status"></span><div class="edit-actions"><button type="button" id="undo-edit" aria-keyshortcuts="Control+z Meta+z" disabled>撤销</button><button type="button" id="redo-edit" aria-keyshortcuts="Control+Shift+z Meta+Shift+z" disabled>重做</button><button type="button" id="insert-step">＋ 添加步骤</button></div></div>
 <div id="steps"></div></form>
 </div></main><script type="module" src="./editor.js"></script></body></html>

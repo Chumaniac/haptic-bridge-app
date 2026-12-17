@@ -17,6 +17,24 @@ export function validatedPeriod(steps: readonly Step[], cycles: number) {
   return period;
 }
 
+// Scale cumulative boundaries so rounding cannot drift over a long pattern.
+export function retimeSteps(steps: readonly Step[], cycles: number, percent: 80 | 120) {
+  validatedPeriod(steps, cycles);
+  let elapsed = 0, previous = 0;
+  const next = steps.map(({value, durationMs}, index) => {
+    elapsed += durationMs;
+    const end = Math.round(elapsed * percent / 100);
+    const duration = end - previous;
+    if (duration < 100 || duration > 30000) {
+      throw Error(`调整后第 ${index + 1} 步超出 100–30,000 毫秒。请先修改这一步的时长。`);
+    }
+    previous = end;
+    return {value, durationMs: duration};
+  });
+  validatedPeriod(next, cycles);
+  return next;
+}
+
 export function amplitude(value: number) {
   return Math.round(value * 255 / 100);
 }

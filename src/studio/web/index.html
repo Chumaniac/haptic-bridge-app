@@ -22,25 +22,28 @@
     <div class="header-actions"><button id="open-studio-guide" type="button">使用引导</button><span class="badge">仅虚拟设备</span><button id="stop-all" class="danger" disabled>急停全部</button></div>
   </header>
   <main id="main">
-    <div class="intro"><div><p class="eyebrow">本地工作台</p><h1>模式与播放</h1><p class="muted">为触觉交互原型编排强度与节奏，保存模式后在虚拟通道上演练播放和停止。输入模式参数，得到波形、进度与可导出的本机模式库；这里不连接真实硬件。</p></div></div>
-    <details id="studio-guide" class="studio-guide"><summary>第一次虚拟播放：先保存，再连接并启用</summary><ol><li><strong>准备一个已保存模式</strong><p>在编辑器填写名称、强度、时长与周期，检查预览后保存。当前草稿与播放列表分开，播放的是所选已保存模式。</p><a href="#editor">去编辑和保存模式</a></li><li><strong>让这个窗口获得控制</strong><p>点击“获取本地控制权”，再到设备卡片连接虚拟设备并“启用控制”。控制权只属于一个窗口，不随模式文件导入。</p><a href="#control-heading">查看控制会话</a> · <a href="#device-heading">查看虚拟设备</a></li><li><strong>选择通道并播放</strong><p>选已存模式与虚拟通道，按就绪提示开始。可暂停、取消或急停；停止后要重新启用，返回页面不会自动恢复输出。</p><a href="#play-heading">去播放与停止区域</a></li></ol></details>
+    <div class="intro"><div><h1>模式与播放</h1><p class="muted">调整振动和停顿，保存后在虚拟设备上播放。</p></div></div>
+    <details id="studio-guide" class="studio-guide"><summary>首次使用，怎样播放一段节奏？</summary><ol><li><strong>准备一个已保存模式</strong><p>在编辑器填写名称、强度、时长与周期，检查预览后保存。当前草稿与播放列表分开，播放的是所选已保存模式。</p><a href="#editor">去编辑和保存模式</a></li><li><strong>让这个窗口获得控制</strong><p>点击“获取本地控制权”，再到设备卡片连接虚拟设备并“启用控制”。控制权只属于一个窗口，不随模式文件导入。</p><a href="#control-heading">查看控制会话</a> · <a href="#device-heading">查看虚拟设备</a></li><li><strong>选择通道并播放</strong><p>选已存模式与虚拟通道，按就绪提示开始。可暂停、取消或急停；停止后要重新启用，返回页面不会自动恢复输出。</p><a href="#play-heading">去播放与停止区域</a></li></ol></details>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
     <div id="error" class="error" role="alert" hidden></div>
     <section id="control-heading" tabindex="-1" class="control-bar" aria-label="控制会话">
-      <div><span class="eyebrow">控制会话</span><strong id="control-status" role="status">正在连接本地服务…</strong><span id="lease" class="muted"></span></div>
+      <div><strong id="control-status" role="status">正在连接本地服务…</strong><span id="lease" class="muted"></span></div>
       <div class="actions"><button id="reconnect" hidden>重新连接本地服务</button><button id="claim" class="primary" disabled>获取本地控制权</button><button id="release" disabled>释放控制权</button></div>
     </section>
 
     <div class="work-grid">
       <section id="editor" tabindex="-1" class="panel studio-editor" aria-labelledby="editor-heading">
-        <div class="section-heading"><div><p class="eyebrow">模式编辑</p><h2 id="editor-heading">模式编辑器</h2></div><span id="draft-state" role="status" class="badge">新模式</span></div><p class="hint">保存会保留上一有效修订。结果未确认时先核对，勿清空原文件。<a href="https://github.com/Chumaniac/haptic-bridge-app/blob/main/docs/studio-recovery.md" target="_blank" rel="noopener noreferrer">备份与恢复说明</a></p>
+        <div class="section-heading"><div><h2 id="editor-heading">模式编辑器</h2></div><span id="draft-state" role="status" class="badge">新模式</span></div><p class="hint">保存后可找回上一个版本。<a href="https://github.com/Chumaniac/haptic-bridge-app/blob/main/docs/studio-recovery.md" target="_blank" rel="noopener noreferrer">备份与恢复说明</a></p>
         <div class="library-picker"><label for="patterns">已保存模式</label><select id="patterns"></select><button id="load-pattern">载入模式</button><button id="new-pattern">新建</button><button id="refresh-library">刷新资料</button></div>
         <form id="pattern-form">
 
           <div class="section-heading compact"><h3>强度预览</h3><span id="total-duration" class="muted"></span></div>
           <div class="timeline-stage"><span class="timeline-scale" aria-hidden="true"><i>100%</i><i>50%</i><i>0%</i></span><div id="timeline" class="timeline" role="img" aria-label="模式强度预览"></div></div><div class="timeline-caption"><span>横向宽度表示持续时长</span><span>高度表示强度</span></div>
-          <p class="hint">强度为 0–100%，每步 0.1–30 秒；最多 64 步，循环后的总时长不超过 10 分钟。</p>
+          <p class="hint">强度为 0 表示停顿。每步 0.1–30 秒，最多 64 步，合计不超过 10 分钟。</p>
           <div class="form-grid"><label>模式名称<input id="pattern-name" required maxlength="48" autocomplete="off" value="新模式" /></label><label>循环次数<input id="pattern-cycles" type="number" min="1" max="10" step="1" required value="1" /></label></div>
+          <div class="tempo-tools" role="group" aria-label="调整所有步骤和停顿的时长">
+            <span>整段时长</span><button type="button" id="shorten">缩短 20%</button><button type="button" id="lengthen">延长 20%</button><button type="button" id="restore-time" disabled>撤销调时</button>
+          </div>
           <div class="step-head" aria-hidden="true"><span>步骤</span><span>强度 %</span><span>时长 / 秒</span><span>排序与删除</span></div>
           <div id="steps" class="steps"></div>
           <div class="actions editor-actions"><button id="add-step" type="button">添加步骤</button><button id="save-pattern" class="primary" type="submit" disabled>保存模式</button><button id="export-android" type="button">导出 Android 波形参数</button><button id="export-apple" type="button">导出 Apple 触感文件</button><button id="duplicate-pattern" type="button">另存为新模式</button><button id="delete-pattern" type="button" class="text-danger" disabled>删除已存模式</button></div>
@@ -48,7 +51,7 @@
       </section>
       <aside class="side-stack">
         <section class="panel studio-play-panel" aria-labelledby="play-heading">
-          <p class="eyebrow">模式播放</p><h2 id="play-heading" tabindex="-1">播放已保存模式</h2>
+          <h2 id="play-heading" tabindex="-1">播放已保存模式</h2>
           <p id="play-source" role="status">播放使用已保存的模式。</p><p class="hint">选择已启用的虚拟通道。播放期间手动强度会锁定。</p>
           <label for="play-pattern">播放模式</label><select id="play-pattern"></select>
           <label for="play-target">虚拟设备与通道</label><select id="play-target"><option value="virtual-one:0">单通道设备 · 通道 1</option><option value="virtual-duo:0">双通道设备 · 通道 1</option><option value="virtual-duo:1">双通道设备 · 通道 2</option></select>

@@ -1,6 +1,6 @@
 import { preset, maxFileBytes } from './preset.js';
 
-import { playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs, validatedPeriod, amplitude, readLibrary, copyName, patternLimit } from './android-waveform.js';
+import { retimeSteps, playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs, validatedPeriod, amplitude, readLibrary, copyName, patternLimit } from './android-waveform.js';
 
 const showPageError = () => { document.querySelector('#page-error').hidden = false; };
 window.addEventListener('error', showPageError);
@@ -299,6 +299,19 @@ function readDraft() {
     cycles: cyclesInput.valueAsNumber,
   };
 }
+function adjustTime(percent) {
+  const {draft,cycles}=readDraft();
+  try {
+    const next=retimeSteps(draft,cycles,percent);
+    recordEdit();
+    next.forEach((step,index)=>{ steps[index].time.value=String(step.durationMs); });
+    editorDirty=true;
+    refresh(true);
+    status.textContent='每一步和停顿已同步调整，强度不变。可用撤销还原。';
+  } catch(error) { status.textContent=error.message; }
+}
+document.querySelector('#shorten').onclick=()=>adjustTime(80);
+document.querySelector('#lengthen').onclick=()=>adjustTime(120);
 function download(value, filename) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value)], {type:'application/json'}));
   try {

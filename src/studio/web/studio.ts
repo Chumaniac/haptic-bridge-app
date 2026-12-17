@@ -1,4 +1,4 @@
-import { androidWaveform, appleHapticPattern, trailingPauseMs, copyName } from './android-waveform.ts';
+import { retimeSteps, androidWaveform, appleHapticPattern, trailingPauseMs, copyName } from './android-waveform.ts';
 import type { StudioState } from '../core.ts';
 import type { Persisted, PatternDraft, Library, Pattern } from '../schema.ts';
 
@@ -205,7 +205,7 @@ function readDraft(): PatternDraft {
 function updatePreview(changed: number | 'all' | 'metadata' = 'all'): void {
   draft = readDraft();
   const total = draft.steps.reduce((sum, step) => sum + step.durationMs, 0) * draft.cycles;
-  el('total-duration').textContent = Number.isFinite(total) ? `${draft.steps.length} 步 · 合计 ${(total / 1000).toFixed(1)} 秒` : `${draft.steps.length} 步 · 总时长待核对`;
+  el('total-duration').textContent = Number.isFinite(total) ? `${draft.steps.length} 步 · 合计 ${total % 100 === 0 ? (total / 1000).toFixed(1) : String(total / 1000)} 秒` : `${draft.steps.length} 步 · 总时长待核对`;
   input('pattern-cycles').setCustomValidity(Number.isFinite(total) && total <= 600000 ? '' : '总时长不能超过十分钟。');
   if (changed === 'metadata') return;
   function barFor(step: PatternDraft['steps'][number],index: number) {
@@ -219,15 +219,45 @@ function updatePreview(changed: number | 'all' | 'metadata' = 'all'): void {
   if (changed === 'all') timeline.replaceChildren(...draft.steps.map(barFor));
   else timeline.children[changed]!.replaceWith(barFor(draft.steps[changed]!,changed));
 }
-function renderEditor(): void {
+let timingUndo: PatternDraft['steps'] | null = null;
+function clearTimingUndo(): void {
+  timingUndo = null;
+  button('restore-time').disabled = true;
+}
+function adjustTime(percent: 80 | 120): void {
+  if (busy || !el<HTMLFormElement>('pattern-form').reportValidity()) return;
+  try {
+    const current = readDraft();
+    const steps = retimeSteps(current.steps, current.cycles, percent);
+    clearError();
+    timingUndo = current.steps;
+    draft = {...current, steps};
+    dirty = true;
+    renderEditor(true);
+    notify('已同步调整每一步和停顿。保存后可在虚拟设备上播放。');
+  } catch (error) { fail(error); }
+}
+button('shorten').addEventListener('click', () => adjustTime(80));
+button('lengthen').addEventListener('click', () => adjustTime(120));
+button('restore-time').addEventListener('click', () => {
+  if (busy || !timingUndo) return;
+  draft = {...readDraft(), steps:timingUndo};
+  dirty = true;
+  clearError();
+  renderEditor();
+  notify('已恢复调整前的时长。');
+});
+function renderEditor(keepTiming = false): void {
+  if (!keepTiming) clearTimingUndo();
+  else button('restore-time').disabled = false;
   input('pattern-name').value = draft.name; input('pattern-cycles').value = String(draft.cycles);
   const rows = draft.steps.map((step, index) => {
     const row = text('div', '', 'step-row'); row.append(text('span', String(index + 1)));
     for (const kind of ['value', 'durationMs'] as const) {
       const field = document.createElement('input'); field.type = 'number'; field.required = true;
-      field.min = kind === 'value' ? '0' : '0.1'; field.max = kind === 'value' ? '100' : '30'; field.step = kind === 'value' ? '1' : '0.1'; field.value = String(kind === 'value' ? step.value : step.durationMs / 1000);
+      field.min = kind === 'value' ? '0' : '0.1'; field.max = kind === 'value' ? '100' : '30'; field.step = kind === 'value' ? '1' : '0.001'; field.value = String(kind === 'value' ? step.value : step.durationMs / 1000);
       field.setAttribute('aria-label', `第 ${index + 1} 步${kind === 'value' ? '强度' : '时长（秒）'}`);
-      field.addEventListener('input', () => { draft.steps[index]![kind] = kind === 'value' ? field.valueAsNumber : Math.round(field.valueAsNumber * 1000); dirty = true; updatePreview(index); renderState(); }); row.append(field);
+      field.addEventListener('input', () => { clearTimingUndo(); draft.steps[index]![kind] = kind === 'value' ? field.valueAsNumber : Math.round(field.valueAsNumber * 1000); dirty = true; updatePreview(index); renderState(); }); row.append(field);
     }
     const actions = text('div', '', 'step-actions');
     for (const operation of ['up', 'down', 'remove'] as const) {
@@ -311,7 +341,7 @@ button('stop-all').addEventListener('click', () => {
 button('load-pattern').addEventListener('click', () => void (async () => { if (!busy && await discardDraft() && !busy) { const pattern = library?.data.patterns.find(item => item.id === select('patterns').value); if (pattern) loadPattern(pattern); } })());
 button('new-pattern').addEventListener('click', () => void (async () => { if (!busy && await discardDraft() && !busy) loadPattern(); })());
 button('refresh-library').addEventListener('click', () => void action(async () => { const result = await request('/api/library', undefined, false) as unknown as Persisted; acceptLibrary(result); }, '已刷新保存资料，未保存的草稿保留。'));
-for (const id of ['pattern-name', 'pattern-cycles']) input(id).addEventListener('input', () => { dirty = true; updatePreview('metadata'); renderState(); });
+for (const id of ['pattern-name', 'pattern-cycles']) input(id).addEventListener('input', () => { clearTimingUndo(); dirty = true; updatePreview('metadata'); renderState(); });
 button('add-step').addEventListener('click', () => {
   if (busy || draft.steps.length >= 64) return; draft = readDraft(); const preferences = library?.data.preferences ?? { defaultIntensity: 20, defaultDurationMs: 1000 };
   draft.steps.push({ value: preferences.defaultIntensity, durationMs: preferences.defaultDurationMs }); dirty = true; renderEditor();

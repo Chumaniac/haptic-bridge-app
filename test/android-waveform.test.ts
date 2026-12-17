@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
+import { retimeSteps, playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
 
 test('AHAP skips silent events but preserves each start time across cycles', () => {
   const steps = [
@@ -91,4 +91,15 @@ test('the visual clock respects exact step and repeat boundaries, including the 
   assert.deepEqual(at(500), {cycle:2,index:0,within:0,remaining:150});
   assert.deepEqual(at(1000), {cycle:2,index:1,within:500,remaining:0});
   assert.deepEqual(at(1500),at(1000));
+});
+
+test('timing scales pauses and rounds the full period once without changing the original', () => {
+  const source = [30,0,70,0].map(value => ({value,durationMs:333}));
+  const scaled = retimeSteps(source, 2, 80);
+  assert.deepEqual(scaled.map(s => s.value), [30,0,70,0]);
+  assert.equal(scaled.reduce((n,s) => n+s.durationMs,0), 1066);
+  assert.equal(source[0]?.durationMs, 333);
+  assert.throws(() => retimeSteps([{value:0,durationMs:100}], 1, 80));
+  assert.throws(() => retimeSteps([{value:1,durationMs:30000}], 1, 120));
+  assert.throws(() => retimeSteps(Array(3).fill({value:10,durationMs:20000}), 10, 120));
 });
