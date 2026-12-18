@@ -265,6 +265,8 @@ function inspectStep(index: number): void {
   el('editing-step').textContent = '第 ' + (editingStep + 1) + ' 步';
   button('earlier-step').disabled = editingStep === 0;
   button('merge-step').disabled = editingStep === 0;
+  button('rotate-steps').disabled = busy || editingStep === 0;
+  button('reverse-steps').disabled = busy || rows.length < 2;
   button('later-step').disabled = editingStep === rows.length - 1;
   const fields = row.querySelectorAll('input');
   for (const [position, id, unit] of [[0,'strength','%'], [1,'length',' 秒']] as const) {
@@ -363,6 +365,32 @@ function insertStep(split: boolean, first?: number): void {
   moveSelection(0);
   if (button('copy-step').disabled) button('undo-copy').focus({preventScroll:true});
 }
+// Rotate an entire cycle without copying steps, losing pauses or changing its duration.
+function arrangeCycle(reverse: boolean): void {
+  if (busy || draft.steps.length < 2 || (!reverse && !editingStep)) return;
+  if (!el<HTMLFormElement>('pattern-form').reportValidity()) return;
+  const current = readDraft();
+  if (current.steps.reduce((sum, step) => sum + step.durationMs, 0) * current.cycles > 600000) {
+    el('copy-state').textContent = '请先将总时长缩短到十分钟以内。';
+    return;
+  }
+  const previous = snapshotSteps(reverse ? '倒转' : '更换起点', reverse ? 'reverse-steps' : 'rotate-steps');
+  const from = editingStep;
+  if (reverse) current.steps.reverse();
+  else current.steps.push(...current.steps.splice(0, from));
+  editingStep = reverse ? current.steps.length - 1 - from : 0;
+  draft = current;
+  dirty = true;
+  renderEditor();
+  stepUndo = previous;
+  button('undo-copy').textContent = '撤销' + previous.label;
+  button('undo-copy').hidden = false;
+  moveSelection(0);
+  el('copy-state').textContent = '原第 ' + (from + 1) + ' 步现为第 ' + (editingStep + 1) + ' 步，整轮时长不变';
+  button('undo-copy').focus({preventScroll:true});
+}
+button('rotate-steps').onclick = () => arrangeCycle(false);
+button('reverse-steps').onclick = () => arrangeCycle(true);
 button('merge-step').onclick = () => {
   if (busy || editingStep === 0 || !el<HTMLFormElement>('pattern-form').reportValidity()) return;
   const current = readDraft();
