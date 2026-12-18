@@ -29,8 +29,20 @@ try {
   await withDeferredSession(page, url, async requested => {
     await page.goto(url, { waitUntil: 'commit' });
     await until(requested, 'first local session request');
+    // Measure the click inside the page while the session is blocked. A busy runner can
+    // otherwise spend the entire interaction budget delivering the next Playwright call.
+    await page.evaluate(() => {
+      const guide = document.querySelector<HTMLDetailsElement>('#studio-guide');
+      document.addEventListener('click', event => {
+        if (guide?.open && document.activeElement === guide.querySelector('summary')) {
+          performance.measure('guide-open', { start: event.timeStamp });
+        }
+      }, { once: true });
+    });
     await page.getByRole('button', { name: '使用引导', exact: true }).click();
-    await page.waitForFunction(() => (document.querySelector('#studio-guide') as HTMLDetailsElement).open, undefined, { timeout: 800 });
+    const guideDelay = await page.evaluate(() => performance.getEntriesByName('guide-open', 'measure')[0]?.duration);
+    assert.ok(guideDelay !== undefined, 'guide must open and focus its summary on click before session startup');
+    assert.ok(guideDelay <= 800, 'guide took ' + guideDelay + ' ms to open (budget 800 ms)');
     assert.equal(state().control.busy, false);
     assert.ok(state().devices.every(item => !item.connected && !item.armed));
     scenarios.push('guide-opens-before-session-without-control');
