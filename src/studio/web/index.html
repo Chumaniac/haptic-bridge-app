@@ -102,7 +102,13 @@ SOFTWARE.
           <div class="tempo-tools" role="group" aria-label="调整所有步骤和停顿的时长">
             <span>整段时长</span><button type="button" id="shorten">缩短 20%</button><button type="button" id="lengthen">延长 20%</button><button type="button" id="restore-time" disabled>撤销调时</button>
           </div>
-          <div class="step-head" aria-hidden="true"><span>步骤</span><span>强度 %</span><span>时长 / 秒</span><span>排序与删除</span></div>
+          <div class="fit-cycle">
+  <label for="cycle-ms">每轮时长（毫秒）</label>
+  <input id="cycle-ms" type="text" inputmode="numeric" maxlength="6" placeholder="例如 1500" autocomplete="off" aria-describedby="cycle-help">
+  <button type="button" id="fit-cycle">调整到此时长</button>
+  <small id="cycle-help">按比例调整每一步，含停顿。强度和轮数不变。</small>
+</div>
+<div class="step-head" aria-hidden="true"><span>步骤</span><span>强度 %</span><span>时长 / 秒</span><span>排序与删除</span></div>
           <div id="steps" class="steps"></div>
           <div class="actions editor-actions"><button id="add-step" type="button">添加步骤</button><button id="save-pattern" class="primary" type="submit" disabled>保存模式</button><button id="export-android" type="button">导出 Android 波形参数</button><button id="export-apple" type="button">导出 Apple 触感文件</button><button id="duplicate-pattern" type="button">另存为新模式</button><button id="delete-pattern" type="button" class="text-danger" disabled>删除已存模式</button></div>
         </form>

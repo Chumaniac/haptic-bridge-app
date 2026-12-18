@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mergeSteps, splitStep, retimeSteps, playbackPosition, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
+import { mergeSteps, splitStep, retimeSteps, playbackPosition, fitPeriod, androidWaveform, appleHapticPattern, trailingPauseMs } from '../src/studio/web/android-waveform.ts';
 
 test('AHAP skips silent events but preserves each start time across cycles', () => {
   const steps = [
@@ -127,4 +127,18 @@ test('join only adjacent steps with the same strength and valid duration',()=>{
  assert.equal(mergeSteps({value:0,durationMs:100},{value:0,durationMs:29900}).durationMs,30000);
  assert.throws(()=>mergeSteps(left,{...right,value:38}),/强度/);
  for(const durationMs of [NaN,99,100.1,29751])assert.throws(()=>mergeSteps(left,{...right,durationMs}));
+});
+
+test('fit a whole cycle exactly, including the final pause and every repetition', () => {
+  const original = [{value: 50,durationMs: 300},{value: 0,durationMs: 100},{value: 80,durationMs: 400},{value: 0,durationMs: 200}];
+  const adjusted = fitPeriod(original, 3, 1501);
+  const wave = androidWaveform(adjusted, 3);
+  assert.equal(wave.timings.reduce((a,b)=>a+b,0), 4503);
+  assert.equal(wave.amplitudes.at(-1), 0);
+  assert.deepEqual(adjusted.map(s=>s.value), [50,0,80,0]);
+  assert.deepEqual(original.map(s=>s.durationMs), [300,100,400,200]);
+  assert.deepEqual(fitPeriod(original,1,400).map(s=>s.durationMs), [100,100,100,100]);
+  assert.deepEqual(fitPeriod(original,1,120000).map(s=>s.durationMs), [30000,30000,30000,30000]);
+  for(const invalid of [399,120001,NaN,700.5]) assert.throws(()=>fitPeriod(original,1,invalid));
+  assert.throws(()=>fitPeriod(original,10,60001));
 });

@@ -132,3 +132,9 @@ Mac 版把模式库和偏好保存在 `~/Library/Application Support/HapticBridg
 ## 参与
 
 提交问题或改动前请看[贡献说明](CONTRIBUTING.md)；安全问题见[安全反馈](SECURITY.md)。代码以 [MIT](LICENSE) 许可发布。
+
+[参与贡献](CONTRIBUTING.md) · [社区准则](CODE_OF_CONDUCT.md) · [安全说明](SECURITY.md) · [私下报告安全问题](https://github.com/Chumaniac/haptic-bridge-app/security/advisories/new)
+
+### 让节奏刚好配合一次提示
+
+在「每轮时长」填入毫秒数并按回车。例如每轮 1,500 毫秒、循环 3 次，总时长就是 4.5 秒。停顿也计入时长。每步保留在 100 毫秒至 30 秒范围内，整段最多 10 分钟。调整后可以撤销，修改草稿不会启动设备。

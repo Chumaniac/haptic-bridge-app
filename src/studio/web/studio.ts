@@ -1,4 +1,4 @@
-import { mergeSteps, splitStep, retimeSteps, androidWaveform, appleHapticPattern, trailingPauseMs, copyName } from './android-waveform.ts';
+import { fitPeriod, mergeSteps, splitStep, retimeSteps, androidWaveform, appleHapticPattern, trailingPauseMs, copyName } from './android-waveform.ts';
 import type { StudioState } from '../core.ts';
 import type { Persisted, PatternDraft, Library, Pattern } from '../schema.ts';
 
@@ -296,7 +296,7 @@ function forgetStepUndo(): void {
   el('copy-state').textContent = '';
 }
 el('pattern-form').addEventListener('input', event => {
-  if (event.target !== select('move-step')) forgetStepUndo();
+  if (event.target !== select('move-step') && event.target !== input('cycle-ms')) forgetStepUndo();
 });
 function reorderStep(from: number, index: number): boolean {
   if (busy || from === index || !draft.steps[from] || !draft.steps[index]) return false;
@@ -391,6 +391,33 @@ function arrangeCycle(reverse: boolean): void {
 }
 button('rotate-steps').onclick = () => arrangeCycle(false);
 button('reverse-steps').onclick = () => arrangeCycle(true);
+input('cycle-ms').addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  button('fit-cycle').click();
+});
+button('fit-cycle').onclick = () => {
+  if (busy || !el<HTMLFormElement>('pattern-form').reportValidity()) return;
+  try {
+    const current = readDraft();
+    const value = input('cycle-ms').value.trim();
+    const target = /^\d{1,6}$/.test(value) ? Number(value) : NaN;
+    const steps = fitPeriod(current.steps, current.cycles, target);
+    clearError();
+    if (steps.every((step, i) => step.durationMs === current.steps[i]!.durationMs)) {
+      el('copy-state').textContent = '每轮已经是 ' + target + ' 毫秒。';
+      return;
+    }
+    const previous = snapshotSteps('时长调整', 'cycle-ms');
+    draft = {...current, steps};
+    dirty = true;
+    renderEditor();
+    stepUndo = previous;
+    button('undo-copy').textContent = '撤销时长调整';
+    button('undo-copy').hidden = false;
+    el('copy-state').textContent = '每轮 ' + target + ' 毫秒，共 ' + target * current.cycles + ' 毫秒。';
+  } catch (error) { fail(error); }
+};
 button('merge-step').onclick = () => {
   if (busy || editingStep === 0 || !el<HTMLFormElement>('pattern-form').reportValidity()) return;
   const current = readDraft();
