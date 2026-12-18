@@ -113,6 +113,9 @@ test('split keeps odd milliseconds, amplitude and pauses without changing its so
   assert.equal(source.value,43);
   assert.equal(b.value,43);
   assert.deepEqual(splitStep({value:0,durationMs:200}),[{value:0,durationMs:100},{value:0,durationMs:100}]);
+  assert.deepEqual(splitStep({value:37,durationMs:501},137),[{value:37,durationMs:137},{value:37,durationMs:364}]);
+  assert.deepEqual(splitStep({value:0,durationMs:501},401).map(step=>step.durationMs),[401,100]);
+  for(const point of [99,402,137.5,NaN,Infinity])assert.throws(()=>splitStep({value:37,durationMs:501},point));
   for(const durationMs of [199,100,200.5,NaN,30001])assert.throws(()=>splitStep({value:0,durationMs}));
 });
 

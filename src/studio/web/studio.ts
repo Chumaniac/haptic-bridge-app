@@ -131,6 +131,45 @@ async function flushOutput(): Promise<void> {
 function updateText(target: Element, value: string): void {
   if (target.textContent !== value) target.textContent = value;
 }
+const openSplit = el<HTMLButtonElement>('precise-split');
+const splitDialog = el<HTMLDialogElement>('split-dialog');
+const splitPoint = el<HTMLInputElement>('split-point');
+const splitPreview = el<HTMLParagraphElement>('split-preview');
+const splitMeter = el<HTMLMeterElement>('split-meter');
+const applySplit = el<HTMLButtonElement>('apply-split');
+openSplit.onclick = () => {
+  if (!el<HTMLFormElement>('pattern-form').reportValidity()) return;
+  const duration = draft.steps[editingStep]!.durationMs;
+  if (duration < 200) {
+    el('copy-state').textContent = '这一步至少要有 200 毫秒，拆开后每步才够 100 毫秒。';
+    return;
+  }
+  splitPoint.max = String(duration - 100);
+  splitPoint.value = String(Math.floor(duration / 2));
+  splitMeter.max = duration;
+  function previewSplit() {
+    const first = splitPoint.valueAsNumber;
+    applySplit.disabled = !splitPoint.validity.valid;
+    splitMeter.hidden = applySplit.disabled;
+    if (!applySplit.disabled) splitMeter.value = first;
+    splitPreview.textContent = applySplit.disabled
+      ? '请输入 100 到 ' + splitPoint.max + ' 之间的整数'
+      : first + ' 毫秒 + ' + (duration - first) + ' 毫秒，共 ' + duration + ' 毫秒';
+  }
+  splitPoint.oninput = previewSplit;
+  previewSplit();
+  splitDialog.showModal();
+  splitPoint.focus();
+  splitPoint.select();
+};
+el<HTMLButtonElement>('cancel-split').onclick = () => splitDialog.close();
+el<HTMLFormElement>('split-form').onsubmit = event => {
+  event.preventDefault();
+  if (!splitPoint.validity.valid || openSplit.disabled) return;
+  splitDialog.close();
+  insertStep(true, splitPoint.valueAsNumber);
+};
+
 function renderState(): void {
   const mine = online && state?.control.mine === true;
   button('claim').disabled = !online || busy || !!state?.control.busy;
@@ -171,7 +210,7 @@ function renderState(): void {
   el('pattern-form').inert = busy; el('preferences-form').inert = busy;
   for (const id of ['new-pattern','load-pattern','duplicate-pattern','preset-wave','preset-double','preset-pulse']) button(id).disabled = busy;
   button('add-step').disabled = busy || draft.steps.length >= 64;
-  button('split-step').disabled = button('copy-step').disabled = button('add-step').disabled;
+  openSplit.disabled = button('split-step').disabled = button('copy-step').disabled = button('add-step').disabled;
   button('undo-copy').disabled = busy;
   select('move-step').disabled = busy || draft.steps.length < 2;
   const source = el('play-source');
@@ -297,7 +336,7 @@ el('steps').addEventListener('keydown', event => {
 });
 button('copy-step').onclick = () => insertStep(false);
 button('split-step').onclick = () => insertStep(true);
-function insertStep(split: boolean): void {
+function insertStep(split: boolean, first?: number): void {
   if (busy || draft.steps.length >= 64 || !el<HTMLFormElement>('pattern-form').reportValidity()) return;
   const current = readDraft();
   const original = current.steps[editingStep];
@@ -310,7 +349,7 @@ function insertStep(split: boolean): void {
   const index = editingStep + 1;
   const previous = split ? snapshotSteps('拆分','split-step') : snapshotSteps('复制','copy-step');
   if (split) {
-    try { current.steps.splice(editingStep, 1, ...splitStep(original)); }
+    try { current.steps.splice(editingStep, 1, ...splitStep(original, first)); }
     catch (error) { el('copy-state').textContent = (error as Error).message; return; }
   } else current.steps.splice(index, 0, {...original});
   draft = current;
